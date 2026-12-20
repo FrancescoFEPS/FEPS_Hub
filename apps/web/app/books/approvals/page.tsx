@@ -4,7 +4,7 @@ import { listDecidedBookRequests, listPendingBookRequests, type BookRequestRow }
 import { me } from '@feps/auth';
 import { db } from '@/lib/db';
 import { stamp } from '@/lib/entries';
-import { decideBookForm } from '../actions';
+import { approveBookForm, rejectBookForm } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,14 +28,14 @@ export default async function BookApprovals({ searchParams }: { searchParams: Pr
       <div className="tabs">{[['pending', 'To decide'], ['done', 'Past decisions']].map(([k, l]) => <a key={k} href={`/books/approvals?tab=${k}`} className={tab === k ? 'on' : ''}>{l}</a>)}</div>
       {!rows.length && <p className="hint">{tab === 'done' ? 'No decision yet.' : 'Nothing waiting for a decision.'}</p>}
       {tab === 'pending' && rows.map(r => (
-        <form key={r.id} action={decideBookForm} className="card">
+        <form key={r.id} className="card">
           <input type="hidden" name="id" value={r.id} />
           <div><span className={`badge ${r.type}`}>{r.type}</span> <b>{r.title}</b>{r.status === 'error' && <span className="badge error"> error</span>}</div>
           <div className="meta">by {r.requestedBy} · {stamp(r.requestedAt)}</div>
           {r.status === 'error' && <div className="err">{r.result}</div>}
           <Summary r={r} />
           <input name="comment" placeholder="Comment (optional, kept with the decision)" />
-          <div className="row"><button className="go" name="action" value="approve">{r.status === 'error' ? '✔ Approve again' : '✔ Approve'}</button><button className="no" name="action" value="reject">✖ Reject</button></div>
+          <div className="row"><button className="go" formAction={approveBookForm}>{r.status === 'error' ? '✔ Approve again' : '✔ Approve'}</button><button className="no" formAction={rejectBookForm}>✖ Reject</button></div>
         </form>))}
       {tab === 'done' && rows.map(r => (
         <div key={r.id} className="card">

@@ -45,12 +45,14 @@ export async function requestCancel(bookId: number, reason: string): Promise<Res
   } catch (e) { return fail(e); }
 }
 
-export async function decideBookForm(f: FormData) {
+async function decideBookCommon(f: FormData, approve: boolean) {
   const u = await me();
   if (!canValidate(u, 'books')) throw new Error('Not allowed.');
-  await decideBookRequest(db, Number(f.get('id')), String(f.get('action')) === 'approve', u.name, String(f.get('comment') ?? '').trim());
+  await decideBookRequest(db, Number(f.get('id')), approve, u.name, String(f.get('comment') ?? '').trim());
   revalidatePath('/books'); revalidatePath('/books/approvals'); revalidatePath('/books/numbers');
 }
+export async function approveBookForm(f: FormData) { await decideBookCommon(f, true); }
+export async function rejectBookForm(f: FormData) { await decideBookCommon(f, false); }
 
 export async function addNumbersAction(_prev: { message: string } | null, f: FormData): Promise<{ message: string }> {
   const u = await me();

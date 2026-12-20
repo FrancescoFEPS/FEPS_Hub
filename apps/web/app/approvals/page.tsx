@@ -7,7 +7,7 @@ import { me } from '@feps/auth';
 import { db } from '@/lib/db';
 import { stamp } from '@/lib/entries';
 import { StarList } from '@/components/StarList';
-import { decideForm } from '../actions';
+import { approveForm, rejectForm } from '../actions';
 
 export const dynamic = 'force-dynamic';
 const cut = (s: string, n = 150) => (!s ? '(empty)' : s.length > n ? s.slice(0, n) + '…' : s);
@@ -38,21 +38,21 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
       {tab === 'pending' && <>
         {!pending.length && <p className="hint">Nothing waiting for a decision.</p>}
         {pending.map(r => (
-          <form key={r.id} action={decideForm} className="card">
+          <form key={r.id} className="card">
             <input type="hidden" name="id" value={r.id} />
             <div><span className={`badge ${r.type}`}>{r.type}</span> <b>{r.title}</b></div>
             <div className="meta">by {r.requestedBy} · {stamp(r.requestedAt)}</div>
             <Summary r={r} />
             <input name="comment" placeholder="Comment (optional, kept with the decision)" />
             <div className="row">
-              <button className="go" name="action" value="approve">✔ Approve</button>
-              <button className="no" name="action" value="reject">✖ Reject</button>
+              <button className="go" formAction={approveForm}>✔ Approve</button>
+              <button className="no" formAction={rejectForm}>✖ Reject</button>
               {r.type !== 'Delete' && <label className="inline staropt"><input type="checkbox" name="star" /> ⭐ Highlight when approved</label>}
             </div>
           </form>))}
       </>}
 
-      {tab === 'stars' && <StarList rows={entries.map(e => ({ id: e.id, title: e.title, type: e.type, mainTheme: e.mainTheme, highlight: e.highlight, label: dateInfo(e).label }))} />}
+      {tab === 'stars' && <StarList rows={entries.map(e => ({ id: e.id, title: e.title, type: e.type, mainTheme: e.mainTheme, highlight: e.highlight, label: dateInfo(e, true).label }))} />}
 
       {tab === 'done' && done.map(r => (
         <div key={r.id} className="card">

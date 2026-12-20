@@ -40,14 +40,15 @@ export async function requestDelete(entryId: number, reason: string): Promise<Re
   } catch (e) { return fail(e); }
 }
 
-/** Inbox form: action = approve | approve_star | reject. Admins only. */
-export async function decideForm(f: FormData) {
+/** Approvals form: one server action per button, so nothing depends on the value of the clicked button. Admins only. */
+async function decideCommon(f: FormData, approve: boolean) {
   const u = await me();
   if (!canValidate(u, 'calendar')) throw new Error('Not allowed.');
-  const action = String(f.get('action'));
-  await decideRequest(db, Number(f.get('id')), action !== 'reject', u.name, { highlight: f.get('star') === 'on' || action === 'approve_star', comment: String(f.get('comment') ?? '').trim() });
+  await decideRequest(db, Number(f.get('id')), approve, u.name, { highlight: approve && f.get('star') === 'on', comment: String(f.get('comment') ?? '').trim() });
   revalidatePath('/'); revalidatePath('/approvals');
 }
+export async function approveForm(f: FormData) { await decideCommon(f, true); }
+export async function rejectForm(f: FormData) { await decideCommon(f, false); }
 
 export async function toggleStar(entryId: number, on: boolean): Promise<Result> {
   try {
@@ -90,16 +91,19 @@ export async function setOptionActiveForm(f: FormData) {
 }
 
 
-/** Admins give roles here instead of editing Clerk by hand. */
-export async function setRolesForm(f: FormData) {
-  const u = await me();
-  if (!u.admin) throw new Error('Admins only.');
-  const id = String(f.get('id'));
-  if (id === u.id) throw new Error('You cannot change your own role (you could lock yourself out).');
-  const role = String(f.get('role')) as 'member' | 'editor' | 'admin';
-  if (!['member', 'editor', 'admin'].includes(role)) throw new Error('Unknown role.');
-  await setUserRoles(id, role, f.getAll('module').map(String));
-  revalidatePath('/users');
+/** Admins give roles here instead of editing Clerk by hand. Returns a result so the page can show what happened. */
+export async function setRolesAction(userId: string, role: string, modules: string[]): Promise<Result> {
+  try {
+    const u = await me();
+    if (!u.admin) return { ok: false, error: 'Admins only.' };
+    if (userId === u.id) return { ok: false, error: 'You cannot change your own role (you could lock yourself out).' };
+    if (!['member', 'editor', 'admin'].includes(role)) return { ok: false, error: 'Unknown role.' };
+    const mods = modules.filter(m => m === 'calendar' || m === 'books');
+    if (role === 'editor' && !mods.length) return { ok: false, error: 'Tick at least one module for an Editor.' };
+    await setUserRoles(userId, role as 'member' | 'editor' | 'admin', mods);
+    revalidatePath('/users');
+    return { ok: true };
+  } catch (e) { return fail(e); }
 }
 
 // ---- editable lists: rename (carried over to existing entries), deactivate, delete
