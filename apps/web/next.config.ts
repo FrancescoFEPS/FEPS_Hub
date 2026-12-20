@@ -1,1 +1,1 @@
-export default { transpilePackages: ['@feps/core', '@feps/db', '@feps/auth'] };
+export default { transpilePackages: ['@feps/core', '@feps/db', '@feps/auth'], devIndicators: false };

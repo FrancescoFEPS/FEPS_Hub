@@ -16,10 +16,13 @@ export function MultiPick({ options, value, onChange, placeholder, hints = {}, s
   const addAll = (members: string[]) => onChange([...value, ...members.filter(m => !value.includes(m))]);
   return (
     <div className="pick">
-      {portfolios.length > 0 && <div className="groups"><span className="hint">Add a whole portfolio:</span>{portfolios.map(g => (
-        <button key={g.name} type="button" className="chip" onClick={() => addAll(g.members)}><span className="dot" style={{ background: g.color }} /> {g.name} ({g.members.length})</button>))}</div>}
-      {groups.length > 0 && <div className="groups"><span className="hint">Add a whole team:</span>{groups.map(g => (
-        <button key={g.name} type="button" className="chip" onClick={() => addAll(g.members)}>+ {g.name} ({g.members.length})</button>))}</div>}
+      {(groups.length > 0 || portfolios.length > 0) && (
+        <div className="addgroups">
+          {groups.length > 0 && <select value="" aria-label="Add a whole team" onChange={e => { const g = groups.find(x => x.name === e.target.value); if (g) addAll(g.members); }}>
+            <option value="">+ Add a whole team…</option>{groups.map(g => <option key={g.name} value={g.name}>{g.name} ({g.members.length})</option>)}</select>}
+          {portfolios.length > 0 && <select value="" aria-label="Add a whole portfolio" onChange={e => { const g = portfolios.find(x => x.name === e.target.value); if (g) addAll(g.members); }}>
+            <option value="">+ Add a whole portfolio…</option>{portfolios.map(g => <option key={g.name} value={g.name}>{g.name} ({g.members.length})</option>)}</select>}
+        </div>)}
       {value.length > 0 && <div className="tags">{value.map(v => (
         <span className="tag" key={v}>{v}{options.includes(v) ? '' : missingLabel}
           <button type="button" className="x" aria-label={`Remove ${v}`} onClick={() => onChange(value.filter(x => x !== v))}>×</button></span>))}</div>}

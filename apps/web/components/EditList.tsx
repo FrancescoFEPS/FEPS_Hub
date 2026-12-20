@@ -31,7 +31,7 @@ export function EditList({ entries }: { entries: CalEntry[] }) {
           <div className="lgroup">{g}<span>{list.length}</span></div>
           <div className="lrows">{list.map(e => (
             <Link key={e.id} href={`/edit/${e.id}`} className="lrow" style={{ ['--rail' as string]: e.mainTheme ? themeColor(e.mainTheme) : '#b6bfcf' }}>
-              <span className="ldate">{dateInfo(e).label}</span>
+              <span className="ldate" title={dateInfo(e).label}>{dateInfo(e, true).label}</span>
               <span className="ltitle">{ICON[e.type]} {e.highlight ? '⭐ ' : ''}{e.tentative ? '❓ ' : ''}{e.title}
                 {e.subtype && <span className="hint"> {e.subtype}</span>}
                 {e.editedLabel && <span className="pen" title={`edited ${e.editedLabel}`}> ✎</span>}</span>

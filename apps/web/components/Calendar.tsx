@@ -15,9 +15,9 @@ const ICON: Record<string, string> = { Publication: '📘', Event: '🗓', Podca
 function style(e: CalEntry) {
   const c = e.mainTheme ? themeColor(e.mainTheme) : '#6b7280';
   if (e.type === 'Podcast') return { bg: PODCAST_COLOR, tx: textOn(PODCAST_COLOR), cls: 'k-pod', c: PODCAST_COLOR };
-  if (e.type === 'Publication') return { bg: rgba(c, 0.2), tx: '#1d1d22', cls: 'k-pub', c };
+  if (e.type === 'Publication') return { bg: rgba(c, 0.2), tx: 'var(--ink)', cls: 'k-pub', c };
   if (e.type === 'Event') return { bg: c, tx: textOn(c), cls: 'k-event', c };
-  return { bg: '#fff', tx: '#4b5563', cls: 'k-other', c: '#8b95a7' };
+  return { bg: 'var(--bg)', tx: 'var(--ink2)', cls: 'k-other', c: '#8b95a7' };
 }
 
 export function Calendar({ entries }: { entries: CalEntry[] }) {
@@ -68,12 +68,12 @@ export function Calendar({ entries }: { entries: CalEntry[] }) {
         <label className="inline"><input type="checkbox" checked={conf} onChange={e => setConf(e.target.checked)} /> Hide not confirmed</label>
       </div>
       <div className="legend">Colour = main theme (grey = no theme).
-        <span className="sw" style={{ background: '#1d1d22', color: '#fff', fontWeight: 700 }}>Event</span>
-        <span className="sw" style={{ background: 'rgba(29,29,34,.14)', borderLeft: '4px solid #1d1d22', fontWeight: 600 }}>Publication</span>
+        <span className="sw" style={{ background: 'var(--ink)', color: 'var(--bg)', fontWeight: 700 }}>Event</span>
+        <span className="sw" style={{ background: 'var(--wash)', borderLeft: '4px solid var(--ink)', fontWeight: 600 }}>Publication</span>
         <span className="sw" style={{ background: PODCAST_COLOR, color: '#fff' }}>Podcast</span>
-        <span className="sw" style={{ background: '#fff', border: '1px solid #8b95a7', color: '#4b5563' }}>Other</span>
-        <span className="sw" style={{ outline: '2px dashed #d97706', outlineOffset: 1, background: '#eef1f6' }}>Date TBC</span>
-        <span className="sw" style={{ background: '#1d1d22', color: '#fff', opacity: 0.55 }}>❓ Not confirmed</span>
+        <span className="sw" style={{ background: 'var(--bg)', border: '1px solid #8b95a7', color: 'var(--ink2)' }}>Other</span>
+        <span className="sw" style={{ outline: '2px dashed #d97706', outlineOffset: 1, background: 'var(--wash)' }}>Date TBC</span>
+        <span className="sw" style={{ background: 'var(--ink)', color: 'var(--bg)', opacity: 0.55 }}>❓ Not confirmed</span>
         <span className="sw" style={{ border: '1px solid #d9dee7' }}>⭐ highlighted</span></div>
 
       <FullCalendar plugins={[dayGridPlugin, listPlugin]} initialView="dayGridMonth" firstDay={1} weekNumbers height="auto" fixedWeekCount={false}

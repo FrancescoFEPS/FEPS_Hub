@@ -20,7 +20,7 @@ export function HistoryTable({ rows }: { rows: HistRow[] }) {
         <tbody>{shown.map(r => (
           <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{r.at}</td><td>{r.who}</td>
             <td className="strong">{r.ref && <span className="hint">{r.ref} · </span>}{r.title}</td>
-            <td><span className="badge">{r.action}</span></td><td>{r.field}</td>
+            <td><span className={`badge ${r.action}`}>{r.action}</span></td><td>{r.field}</td>
             <td className="hold">{r.oldValue}</td><td className="hnew">{r.newValue}</td></tr>))}</tbody>
       </table></div>
     </>
