@@ -1,7 +1,7 @@
 import { zipSync, strToU8 } from 'fflate';
-import { MONTH_NAMES } from './config';
+import { MONTH_ABBR, MONTH_NAMES } from './config';
 import { dateInfo, entryRange, sortKey } from './dates';
-import type { EntryFields } from './entry';
+import { splitList, type EntryFields } from './entry';
 
 export type ExportEntry = EntryFields & { id: number; highlight: boolean };
 export type ExportOptions = {
@@ -70,9 +70,9 @@ function filterSummary(o: ExportOptions) {
 
 // ---- Word (.docx) built by hand: a docx is a zip of a few XML files
 const wx = (s: unknown) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-type RunOpt = { b?: boolean; color?: string; sz?: number };
+type RunOpt = { b?: boolean; i?: boolean; color?: string; sz?: number };
 function run(text: string, o: RunOpt = {}) {
-  const rpr = (o.b ? '<w:b/>' : '') + (o.color ? `<w:color w:val="${o.color}"/>` : '') + (o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : '');
+  const rpr = (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') + (o.color ? `<w:color w:val="${o.color}"/>` : '') + (o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : '');
   const body = text.split('\n').map((p, i) => (i ? '<w:br/>' : '') + `<w:t xml:space="preserve">${wx(p)}</w:t>`).join('');
   return `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}${body}</w:r>`;
 }
@@ -97,21 +97,70 @@ function listBody(rows: ExportRow[], fields: Field[]) {
     for (const f of fields) {
       if (f.k === 'title') continue;
       const v = value(f.k, r.o, r.label).trim();
-      if (v) body += para(run(f.label + ': ', { b: true, color: '1F3A5F' }) + run(v), { after: 40 });
+      if (v) body += para(run(f.label + ': ', { b: true, color: 'A61C00' }) + run(v), { after: 40 });
     }
     body += para('', { border: 'D9DEE7', after: 80 });
   });
   return body;
 }
-function tableBody(rows: ExportRow[], fields: Field[]) {
-  const total = 15000, sum = fields.reduce((a, f) => a + f.w, 0);
-  let widths = fields.map(f => Math.max(800, Math.round(total * f.w / sum)));
-  const over = widths.reduce((a, w) => a + w, 0);
-  if (over > total) widths = widths.map(w => Math.floor(w * total / over));
-  const sz = fields.length > 9 ? 16 : 18;
-  let t = `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${widths.reduce((a, w) => a + w, 0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
-  t += '<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' + fields.map((f, j) => cell(widths[j], run(f.label, { b: true, color: 'FFFFFF', sz }), '1F3A5F')).join('') + '</w:tr>';
-  for (const r of rows) t += '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + fields.map((f, j) => cell(widths[j], run(value(f.k, r.o, r.label), { sz, b: f.k === 'title' }))).join('') + '</w:tr>';
+// ---- "Calendar" layout: same look as the EP calendar document (month bar, week bar, 6 columns, red header)
+const WIDTHS = [1428, 2120, 7672, 1325, 1473, 1119];
+const HEAD = ['DATE', 'TITLE', 'DESCRIPTION (potential hooks, notes for comms..)', 'THEME(S) & SUBTHEME(S)', 'PARTNERS', 'TEAM'];
+const cellP = (w: number, paras: string, fill?: string, span?: number) =>
+  `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span ? `<w:gridSpan w:val="${span}"/>` : ''}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}<w:tcMar><w:top w:w="80" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tcMar></w:tcPr>${paras}</w:tc>`;
+const pd = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (s: string, n: number) => { const d = pd(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const mondayOf = (s: string) => addDays(s, -((pd(s).getUTCDay() + 6) % 7));
+const dn = (s: string) => String(+s.slice(8, 10)), mon = (s: string) => MONTH_ABBR[+s.slice(5, 7) - 1];
+const weekLabel = (m: string) => { const f = addDays(m, 4); return m.slice(5, 7) === f.slice(5, 7) ? `Week ${dn(m)}-${dn(f)} ${MONTH_NAMES[+m.slice(5, 7) - 1]}` : `Week ${dn(m)} ${mon(m)} - ${dn(f)} ${mon(f)}`; };
+function dateCell(o: ExportEntry): string {
+  let t = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(o.exact)) {
+    const a = o.exact, b = o.exactEnd > o.exact ? o.exactEnd : '';
+    t = !b ? `${dn(a)} ${mon(a)}` : a.slice(0, 7) === b.slice(0, 7) ? `${dn(a)}-${dn(b)} ${mon(a)}` : `${dn(a)} ${mon(a)} - ${dn(b)} ${mon(b)}`;
+  } else if (/^\d{4}-\d{2}$/.test(o.month)) t = MONTH_ABBR[+o.month.slice(5) - 1] + (o.monthEnd > o.month ? ' - ' + MONTH_ABBR[+o.monthEnd.slice(5) - 1] : '');
+  else t = o.year || '';
+  if (o.status === 'TBC' && t) t += ' TBC';
+  return t + (o.dateNote ? '\n' + o.dateNote : '');
+}
+type Grp = { month: string; rank: number; key: string; label: string };
+function groupOf(o: ExportEntry): Grp {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(o.exact)) { const m = mondayOf(o.exact); return { month: o.exact.slice(0, 7), rank: 0, key: m, label: weekLabel(m) }; }
+  if (/^\d{4}-\d{2}$/.test(o.month)) return { month: o.month, rank: 1, key: '', label: `${MONTH_NAMES[+o.month.slice(5) - 1]} TBC` };
+  return { month: (o.year || '9999') + '-13', rank: 2, key: '', label: o.year ? `${o.year} TBC` : 'No date' };
+}
+function calendarBody(rows: ExportRow[], initials: Record<string, string>) {
+  const total = WIDTHS.reduce((a, w) => a + w, 0);
+  const P = (t: string, o: RunOpt = {}) => para(run(t, { sz: 20, ...o }), { after: 20 });
+  let t = `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(x => `<w:${x} w:val="single" w:sz="6" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${WIDTHS.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+  t += '<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' + HEAD.map((h, i) => cellP(WIDTHS[i], P(h, { b: true, color: 'FFFFFF' }), 'A61C00')).join('') + '</w:tr>';
+  const items = rows.map(r => ({ r, g: groupOf(r.o) })).sort((a, b) =>
+    a.g.month < b.g.month ? -1 : a.g.month > b.g.month ? 1 : a.g.rank - b.g.rank || (a.g.key < b.g.key ? -1 : a.g.key > b.g.key ? 1 : 0) ||
+    (a.r.sortKey < b.r.sortKey ? -1 : a.r.sortKey > b.r.sortKey ? 1 : a.r.o.title.localeCompare(b.r.o.title)));
+  let lastMonth = '', lastSub = '';
+  for (const { r, g } of items) {
+    const o = r.o;
+    if (g.month !== lastMonth) {
+      lastMonth = g.month; lastSub = '';
+      if (!g.month.endsWith('-13')) t += '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + cellP(total, P(MONTH_NAMES[+g.month.slice(5) - 1] + ' ' + g.month.slice(0, 4), { b: true, color: 'FFFFFF', sz: 32 }), '666666', 6) + '</w:tr>';
+    }
+    const sub = g.rank + '|' + g.key + '|' + g.label;
+    if (sub !== lastSub) { lastSub = sub; t += '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + cellP(total, P(g.label, { b: true }), 'CCCCCC', 6) + '</w:tr>'; }
+    const meta = [o.type + (o.subtype ? ' – ' + o.subtype : ''), o.location].filter(Boolean).join(' · ');
+    const desc = [o.description, o.hook && 'Hook: ' + o.hook, o.comms && 'Comms: ' + o.comms].filter(Boolean).join('\n');
+    const themes = [o.mainTheme, ...splitList(o.otherThemes)].filter(Boolean);
+    const subs = splitList(o.subthemes).map(x => x.split(' › ').pop()).join(', ');
+    const team = splitList(o.teams).map(n => initials[n] || n).join(', ');
+    const cells = [
+      P(dateCell(o)),
+      P((o.highlight ? '★ ' : '') + o.title, { b: true }) + (o.tentative ? P('Not confirmed', { i: true, color: 'B45309' }) : '') + P(meta, { color: '6B7280', sz: 17 }),
+      desc ? desc.split('\n').map(l => P(l)).join('') : P(''),
+      (themes.length ? P(themes.join(', '), { b: true }) : '') + (subs ? P(subs, { sz: 18 }) : '') || P(''),
+      P(o.partners), P(team),
+    ];
+    t += '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + cells.map((c, j) => cellP(WIDTHS[j], c)).join('') + '</w:tr>';
+  }
   return t + '</w:tbl><w:p/>';
 }
 
@@ -123,20 +172,20 @@ const styles = () => {
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
     '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>' +
     '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>' +
-    '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="1F3A5F"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr></w:style>' +
-    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="1F3A5F"/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="A61C00"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="A61C00"/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr></w:style>' +
     `<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="59"/><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b).join('')}</w:tblBorders></w:tblPr></w:style></w:styles>`;
 };
 
 /** The whole .docx file (bytes). */
-export function buildDocx(rows: ExportRow[], fieldKeys: string[], opt: ExportOptions): Uint8Array {
+export function buildDocx(rows: ExportRow[], fieldKeys: string[], opt: ExportOptions, initials: Record<string, string> = {}): Uint8Array {
   const fields = EXPORT_FIELDS.filter(f => fieldKeys.includes(f.k));
-  const table = String(opt.layout || '').toLowerCase() === 'table';
-  const title = (opt.title || '').trim() || 'FEPS Master Calendar';
+  const table = String(opt.layout || '').toLowerCase() !== 'list'; // 'table' = the Calendar layout (default)
+  const title = (opt.title || '').trim() || (table && rows[0] ? rows[0].sortKey.slice(0, 4) : 'FEPS Master Calendar');
   const now = new Date().toISOString().slice(0, 10);
   let body = para(run(title), { style: 'Title' }) +
     para(run(`Exported on ${now} · ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · ${filterSummary(opt)}`, { color: '6B7280', sz: 18 }), { after: 200 });
-  body += table ? tableBody(rows, fields) : listBody(rows, fields);
+  body += table ? calendarBody(rows, initials) : listBody(rows, fields);
   const sect = table
     ? '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr>'
     : '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
