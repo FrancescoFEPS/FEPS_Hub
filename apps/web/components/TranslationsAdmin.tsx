@@ -17,7 +17,7 @@ export function TranslationForm({ languages, publications }: { languages: string
       <label>Original publication <span className="hint">(its title, or paste its link)</span><input name="original" list="tr-pubs" /></label>
       <label>Notes<textarea name="notes" /></label>
       <datalist id="tr-langs">{languages.map(l => <option key={l} value={l} />)}</datalist>
-      <datalist id="tr-pubs">{publications.map(p => <option key={p} value={p} />)}</datalist>
+      <datalist id="tr-pubs">{publications.map((p, i) => <option key={i} value={p} />)}</datalist>
       <div><button className="go" type="submit" disabled={pending}>{pending ? 'Adding…' : 'Add the translation'}</button></div>
     </form>
   );

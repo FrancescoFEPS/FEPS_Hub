@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, type ItemKind } from '@feps/core';
+import { STATS_FIRST_YEAR, STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, scanStatus, type ItemKind } from '@feps/core';
 import { addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
 import { me } from '@feps/auth';
 import { db } from '@/lib/db';
@@ -33,20 +33,20 @@ export async function scanBatchAction(kind: string): Promise<StatsResult> {
     if (!isKind(kind)) return { ok: false, message: 'Unknown kind.' };
     const items = await nextPending(db, kind, BATCH), today = todayBrussels();
     if (!items.length) return { ok: true, message: 'Nothing waiting to be scanned.', remaining: 0, processed: 0 };
-    let ok = 0, upcoming = 0, errors = 0;
+    let ok = 0, upcoming = 0, old = 0, errors = 0;
     for (let i = 0; i < items.length; i += PARALLEL) {
       await Promise.all(items.slice(i, i + PARALLEL).map(async it => {
         try {
           const r = await scanPage(kind, it.link);
-          const status = kind === 'event' && (r.endDate || r.date) >= today && (r.endDate || r.date) !== '' ? 'upcoming' : 'ok';
+          const status = scanStatus(kind, r, today);
           await saveScan(db, it.id, r, status);
-          if (status === 'upcoming') upcoming++; else ok++;
+          if (status === 'upcoming') upcoming++; else if (status === 'old') old++; else ok++;
         } catch (e) { errors++; await markScanError(db, it.id, e instanceof Error ? e.message : String(e)); }
       }));
     }
     revalidatePath('/stats');
     const remaining = await countPending(db, kind);
-    return { ok: true, remaining, processed: items.length, message: `${items.length} page(s) read: ${ok} added to the statistics${upcoming ? `, ${upcoming} upcoming event(s) left out` : ''}${errors ? `, ${errors} error(s)` : ''}.` };
+    return { ok: true, remaining, processed: items.length, message: `${items.length} page(s) read: ${ok} added to the statistics${upcoming ? `, ${upcoming} upcoming event(s) left out` : ''}${old ? `, ${old} before ${STATS_FIRST_YEAR} left out` : ''}${errors ? `, ${errors} error(s)` : ''}.` };
   } catch (e) { return fail(e); }
 }
 
@@ -59,11 +59,10 @@ export async function scanUrlAction(url: string): Promise<StatsResult> {
     const link = u.endsWith('/') ? u : u + '/';
     const id = await queueLink(db, kind, link);
     try {
-      const r = await scanPage(kind, link), d = r.endDate || r.date;
-      const upcoming = kind === 'event' && d !== '' && d >= todayBrussels();
-      await saveScan(db, id, r, upcoming ? 'upcoming' : 'ok');
+      const r = await scanPage(kind, link), status = scanStatus(kind, r, todayBrussels());
+      await saveScan(db, id, r, status);
       revalidatePath('/stats');
-      return { ok: true, message: `“${r.title}” read${upcoming ? ' (upcoming event: not counted until it is over)' : ''}.` };
+      return { ok: true, message: `“${r.title}” read${status === 'upcoming' ? ' (upcoming event: not counted until it is over)' : status === 'old' ? ` (dated before ${STATS_FIRST_YEAR}: left out of the statistics)` : ''}.` };
     } catch (e) { const m = e instanceof Error ? e.message : String(e); await markScanError(db, id, m); revalidatePath('/stats'); return { ok: false, message: m }; }
   } catch (e) { return fail(e); }
 }

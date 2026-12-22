@@ -104,3 +104,10 @@ export function computeStats(kind: 'publications' | 'events', all: StatRow[], tr
   };
 }
 const uniq = <T,>(a: T[]) => a.filter((v, i) => a.indexOf(v) === i);
+
+/** Status of a page that has just been read: before the first year of the statistics = old (left out), event not over = upcoming, otherwise ok. today = YYYY-MM-DD. */
+export function scanStatus(kind: 'publication' | 'event', r: { date: string; endDate: string }, today: string): 'ok' | 'upcoming' | 'old' {
+  if (r.date && r.date < `${STATS_FIRST_YEAR}-01-01`) return 'old';
+  const end = r.endDate || r.date;
+  return kind === 'event' && end !== '' && end >= today ? 'upcoming' : 'ok';
+}

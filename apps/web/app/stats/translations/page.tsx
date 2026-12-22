@@ -16,7 +16,7 @@ export default async function Translations() {
       <h2>Translations</h2>
       <p className="lead">Typed by hand (there is no page to scan). They are counted in the publication statistics from 2022, apart from the normal publications, and not in the themes or the networks.</p>
       <h3>Add a translation</h3>
-      <TranslationForm languages={LANGUAGES} publications={pubs.map(p => p.title).filter(Boolean)} />
+      <TranslationForm languages={LANGUAGES} publications={[...new Set(pubs.map(p => p.title).filter(Boolean))]} />
       <h3>{rows.length} translation{rows.length === 1 ? '' : 's'}</h3>
       <div className="twrap"><table className="tbl"><thead><tr><th>Date</th><th>Title</th><th>Language</th><th>Original publication</th><th>Notes</th><th /></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{r.date}</td>

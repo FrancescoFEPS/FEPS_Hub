@@ -18,7 +18,7 @@ export function ScanPanel({ counts }: { counts: { kind: string; status: string; 
       {KINDS.map(([k, label]) => (
         <div key={k} className="card">
           <b>{label}</b>
-          <div className="meta">{n(k, 'ok') + n(k, 'manual')} in the statistics{n(k, 'manual') ? ` (${n(k, 'manual')} typed by hand)` : ''} · {n(k, 'pending')} waiting · {n(k, 'upcoming')} upcoming (left out) · {n(k, 'error')} in error</div>
+          <div className="meta">{n(k, 'ok') + n(k, 'manual')} in the statistics{n(k, 'manual') ? ` (${n(k, 'manual')} typed by hand)` : ''} · {n(k, 'pending')} waiting · {n(k, 'upcoming')} upcoming (left out) · {n(k, 'old')} before 2022 (left out) · {n(k, 'error')} in error</div>
           <div className="row" style={{ flex: 'none' }}>
             <button type="button" disabled={pending} onClick={() => run(() => discoverAction(k))}>1. Find the pages</button>
             <button className="go" type="button" disabled={pending || !n(k, 'pending')} onClick={() => run(() => scanBatchAction(k))}>{pending ? 'Working…' : '2. Scan next batch'}</button>

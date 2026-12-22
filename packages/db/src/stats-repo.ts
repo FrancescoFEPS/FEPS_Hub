@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne, notInArray, sql } from 'drizzle-orm';
 import type { ItemKind, ScanResult } from '@feps/core';
 import type { Db } from './client';
 import { statsItems, statsTranslations } from './schema';
@@ -23,10 +23,10 @@ export async function addPendingLinks(db: Db, kind: ItemKind, links: string[]) {
 export const requeueFinishedEvents = (db: Db, today: string) =>
   db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, 'event'), eq(statsItems.status, 'upcoming'), lt(statsItems.endDate, today)));
 /** Everything of a kind is read again (notes typed by hand are kept). */
-export const requeueKind = (db: Db, kind: ItemKind) => db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, kind), ne(statsItems.status, 'manual')));
+export const requeueKind = (db: Db, kind: ItemKind) => db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, kind), notInArray(statsItems.status, ['manual', 'old'])));
 export const nextPending = (db: Db, kind: ItemKind, limit: number) =>
   db.select({ id: statsItems.id, link: statsItems.link }).from(statsItems).where(and(eq(statsItems.kind, kind), eq(statsItems.status, 'pending'))).orderBy(asc(statsItems.id)).limit(limit);
-export const saveScan = (db: Db, id: number, r: ScanResult, status: 'ok' | 'upcoming') =>
+export const saveScan = (db: Db, id: number, r: ScanResult, status: 'ok' | 'upcoming' | 'old') =>
   db.update(statsItems).set({
     title: r.title, subtitle: r.subtitle, date: r.date, endDate: r.endDate, mainTheme: r.mainTheme, otherThemes: r.otherThemes, type: r.type,
     location: r.location, locationGroup: r.locationGroup, people: r.people, network: r.network, relatedEvents: r.relatedEvents, relatedPublications: r.relatedPublications,
