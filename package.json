@@ -1,2 +1,0 @@
-{"name":"feps-master-calendar","private":true,"packageManager":"pnpm@9.15.0",
- "scripts":{"dev":"pnpm --filter web dev","build":"pnpm --filter web build","deploy":"pnpm --filter web deploy","typecheck":"pnpm -r typecheck","db:push":"pnpm --filter @feps/db db:push"}}
