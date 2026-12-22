@@ -6,7 +6,7 @@ type Item = [string, string];
 const CAL: Item[] = [['/', 'Calendar'], ['/new', 'New entry'], ['/edit', 'Edit an entry'], ['/export', 'Export']];
 const CAL_EDITOR: Item[] = [['/approvals', 'Approvals'], ['/history', 'History'], ['/people', 'People'], ['/lists', 'Lists']];
 const BOOKS: Item[] = [['/books', 'Publications'], ['/books/new', 'Add a publication'], ['/books/edit', 'Edit an entry']];
-const STATS: Item[] = [['/stats', 'Scan'], ['/stats/publications', 'Publications'], ['/stats/events', 'Events'], ['/stats/translations', 'Translations'], ['/stats/manual', 'Manual entries']];
+const STATS: Item[] = [['/stats', 'Scan'], ['/stats/publications', 'Publications'], ['/stats/events', 'Events'], ['/stats/expected', 'Expected'], ['/stats/translations', 'Translations'], ['/stats/manual', 'Manual entries'], ['/stats/lists', 'Lists']];
 const BOOKS_EDITOR: Item[] = [['/books/approvals', 'Approvals'], ['/books/history', 'History'], ['/books/numbers', 'ISBN / KBR numbers'], ['/books/lists', 'Lists'], ['/books/cancelled', 'Cancelled']];
 
 export function NavLinks({ can }: { can: { calendar: boolean; books: boolean; admin: boolean } }) {

@@ -74,20 +74,22 @@ export async function setActiveForm(f: FormData) {
   revalidatePath('/people');
 }
 
-const OPTION_KINDS = ['publication_type', 'event_type', 'team', 'partner', 'book_type', 'book_publisher', 'book_printed'];
+const OPTION_KINDS = ['publication_type', 'event_type', 'team', 'partner', 'book_type', 'book_publisher', 'book_printed', 'stats_language'];
 const moduleOf = (kind: string) => (kind.startsWith('book_') ? 'books' : 'calendar') as 'books' | 'calendar';
+/** The lists of the Statistics section are for admins only; the others follow the validator rights of their module. */
+const canEditList = (u: Parameters<typeof canValidate>[0], kind: string) => (kind.startsWith('stats_') ? u.admin : canValidate(u, moduleOf(kind)));
 export async function addOptionForm(f: FormData) {
   const u = await me();
   const kind = String(f.get('kind')) as OptionKind, value = String(f.get('value') ?? '').trim();
-  if (!OPTION_KINDS.includes(kind) || !canValidate(u, moduleOf(kind))) throw new Error('Not allowed.');
+  if (!OPTION_KINDS.includes(kind) || !canEditList(u, kind)) throw new Error('Not allowed.');
   if (value) await addOption(db, kind, value);
-  revalidatePath('/lists'); revalidatePath('/books/lists');
+  revalidatePath('/lists'); revalidatePath('/books/lists'); revalidatePath('/stats/lists');
 }
 export async function setOptionActiveForm(f: FormData) {
   const u = await me();
-  if (!canValidate(u, moduleOf(String(f.get('kind') ?? '')))) throw new Error('Not allowed.');
+  if (!canEditList(u, String(f.get('kind') ?? ''))) throw new Error('Not allowed.');
   await setOptionActive(db, Number(f.get('id')), f.get('active') === '1');
-  revalidatePath('/lists'); revalidatePath('/books/lists');
+  revalidatePath('/lists'); revalidatePath('/books/lists'); revalidatePath('/stats/lists');
 }
 
 
@@ -111,17 +113,17 @@ async function optionGuard(id: number) {
   const u = await me();
   const row = await getOption(db, id);
   if (!row) throw new Error('This value no longer exists.');
-  if (!canValidate(u, moduleOf(row.kind))) throw new Error('Not allowed.');
+  if (!canEditList(u, row.kind)) throw new Error('Not allowed.');
   return row;
 }
 export async function renameOptionAction(id: number, value: string): Promise<Result> {
-  try { await optionGuard(id); await renameOption(db, id, value); revalidatePath('/lists'); revalidatePath('/books/lists'); return { ok: true }; } catch (e) { return fail(e); }
+  try { await optionGuard(id); await renameOption(db, id, value); revalidatePath('/lists'); revalidatePath('/books/lists'); revalidatePath('/stats/lists'); return { ok: true }; } catch (e) { return fail(e); }
 }
 export async function toggleOptionAction(id: number, on: boolean): Promise<Result> {
-  try { await optionGuard(id); await setOptionActive(db, id, on); revalidatePath('/lists'); revalidatePath('/books/lists'); return { ok: true }; } catch (e) { return fail(e); }
+  try { await optionGuard(id); await setOptionActive(db, id, on); revalidatePath('/lists'); revalidatePath('/books/lists'); revalidatePath('/stats/lists'); return { ok: true }; } catch (e) { return fail(e); }
 }
 export async function deleteOptionAction(id: number): Promise<Result> {
-  try { await optionGuard(id); await deleteOption(db, id); revalidatePath('/lists'); revalidatePath('/books/lists'); return { ok: true }; } catch (e) { return fail(e); }
+  try { await optionGuard(id); await deleteOption(db, id); revalidatePath('/lists'); revalidatePath('/books/lists'); revalidatePath('/stats/lists'); return { ok: true }; } catch (e) { return fail(e); }
 }
 
 // ---- people

@@ -21,8 +21,8 @@ function Heat({ rows, years, data, colors }: { rows: string[]; years: number[]; 
           <td style={{ textAlign: 'center', fontWeight: 600 }}>{total}</td></tr>); })}</tbody></table></div>
   );
 }
-const H = ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>;
-const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) => (
+export const H = ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>;
+export const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) => (
   <div className="twrap"><table className="tbl"><thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j === 0 ? 'strong' : ''} style={j ? { textAlign: 'center' } : undefined}>{c}</td>)}</tr>)}</tbody></table></div>
 );

@@ -4,7 +4,7 @@ import {
   type Change, type EntryFields, type NewRequest,
 } from '@feps/core';
 import type { Db } from './client';
-import { books, entries, history, options, people, requests } from './schema';
+import { books, entries, history, options, people, requests, statsTranslations } from './schema';
 
 export type EntryRow = typeof entries.$inferSelect;
 export type RequestRow = typeof requests.$inferSelect;
@@ -52,7 +52,7 @@ export async function setHighlight(db: Db, id: number, on: boolean, by: string) 
   await db.insert(history).values({ who: by, entryId: id, entryTitle: old.title, action: 'Edited', field: 'Highlight', oldValue: old.highlight ? 'Yes' : '(empty)', newValue: on ? 'Yes' : '(empty)' });
 }
 
-export type OptionKind = 'publication_type' | 'event_type' | 'team' | 'partner' | 'book_type' | 'book_publisher' | 'book_printed';
+export type OptionKind = 'publication_type' | 'event_type' | 'team' | 'partner' | 'book_type' | 'book_publisher' | 'book_printed' | 'stats_language';
 const DEFAULT_OPTIONS: Record<OptionKind, { value: string; active: boolean }[]> = {
   publication_type: [...PUBLICATION_TYPES.map(value => ({ value, active: true })), ...LEGACY_PUBLICATION_TYPES.map(value => ({ value, active: false }))],
   event_type: EVENT_TYPES.map(value => ({ value, active: true })),
@@ -61,6 +61,7 @@ const DEFAULT_OPTIONS: Record<OptionKind, { value: string; active: boolean }[]> 
   book_type: BOOK_DEFAULTS.types.map(value => ({ value, active: true })),
   book_publisher: BOOK_DEFAULTS.publishers.map(value => ({ value, active: true })),
   book_printed: BOOK_DEFAULTS.printed.map(value => ({ value, active: true })),
+  stats_language: ['English', 'French', 'German', 'Spanish', 'Italian', 'Portuguese', 'Dutch', 'Polish', 'Romanian', 'Greek', 'Swedish', 'Czech', 'Bulgarian', 'Hungarian', 'Ukrainian', 'Arabic'].map(value => ({ value, active: true })),
 };
 /** Reads the lists; a list that has no value yet is filled with its defaults. */
 export async function listOptions(db: Db) {
@@ -104,6 +105,7 @@ export async function renameOption(db: Db, id: number, value: string) {
     case 'book_type': await db.update(books).set({ type: v }).where(eq(books.type, old)); break;
     case 'book_publisher': await db.update(books).set({ publisher: v }).where(eq(books.publisher, old)); break;
     case 'book_printed': await db.update(books).set({ printed: v }).where(eq(books.printed, old)); break;
+    case 'stats_language': await db.update(statsTranslations).set({ language: v }).where(eq(statsTranslations.language, old)); break;
     case 'team': {
       const rows = await db.select({ id: people.id, teams: people.teams }).from(people).where(like(people.teams, `%${old}%`));
       for (const r of rows) if (r.teams.split(', ').includes(old)) await db.update(people).set({ teams: replaceIn(r.teams, old, v) }).where(eq(people.id, r.id));

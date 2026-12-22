@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { STATS_FIRST_YEAR, STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, scanStatus, type ItemKind } from '@feps/core';
-import { addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
+import { EVENT_TYPE_NAMES, STATS_FIRST_YEAR, STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, scanStatus, type ItemKind } from '@feps/core';
+import { addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, listOptions, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
 import { me } from '@feps/auth';
 import { db } from '@/lib/db';
 import { discover, scanPage, todayBrussels } from '@/lib/scan';
@@ -85,6 +85,8 @@ export async function addTranslationAction(_prev: StatsResult | null, f: FormDat
     const s = (k: string) => String(f.get(k) ?? '').trim();
     const title = s('title'), link = s('link'), date = s('date'), original = s('original');
     if (!title) return { ok: false, message: 'Please give the title.' };
+    const language = s('language');
+    if (language && !(await listOptions(db)).some(o => o.kind === 'stats_language' && o.active && o.value === language)) return { ok: false, message: 'Please choose the language in the list (add it in the Lists tab if it is missing).' };
     if (link && !/^https?:\/\//i.test(link)) return { ok: false, message: 'The link must start with http:// or https://' };
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'The date is not valid.' };
     let originalTitle = original, originalLink = '';
@@ -94,7 +96,7 @@ export async function addTranslationAction(_prev: StatsResult | null, f: FormDat
       const hit = pubs.find(p => norm(p.link) === norm(original)) ?? pubs.find(p => p.title.toLowerCase() === original.toLowerCase());
       if (hit) { originalTitle = hit.title; originalLink = hit.link; } else if (/^https?:\/\//i.test(original)) { originalTitle = ''; originalLink = original; }
     }
-    await addTranslation(db, { title, language: s('language'), link, date, originalTitle, originalLink, notes: s('notes'), createdBy: u.name });
+    await addTranslation(db, { title, language, link, date, originalTitle, originalLink, notes: s('notes'), createdBy: u.name });
     revalidatePath('/stats/translations'); revalidatePath('/stats/publications');
     return { ok: true, message: `“${title}” added.` };
   } catch (e) { return fail(e); }
@@ -115,6 +117,7 @@ export async function addManualItemAction(_prev: StatsResult | null, f: FormData
     if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < date)) return { ok: false, message: 'The end date is not valid.' };
     if (page && !/^https?:\/\//i.test(page)) return { ok: false, message: 'The page address must start with http:// or https://' };
     if (main && !STATS_MAIN_THEMES.includes(main)) return { ok: false, message: 'Unknown main theme.' };
+    if (kind === 'event' && !EVENT_TYPE_NAMES.includes(s('type'))) return { ok: false, message: 'Please choose the event type.' };
     const location = kind === 'event' ? s('location') : '';
     const link = (page.replace(/#.*$/, '') || 'manual') + '#manual-' + Date.now().toString(36);
     await addManualItem(db, { kind, title, date, endDate: kind === 'event' ? endDate : '', mainTheme: main, otherThemes: '', type: s('type'), location, locationGroup: locationGroup(location), people: '', network: s('network').split(',').map(x => x.trim()).filter(Boolean).join(', '), link, notes: s('notes') });

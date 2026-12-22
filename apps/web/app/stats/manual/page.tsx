@@ -10,7 +10,7 @@ export default async function Manual() {
   const u = await me();
   if (!u.admin) notFound();
   const [rows, pubs] = await Promise.all([listManualItems(db), listCountedItems(db, 'publication')]);
-  const types = [...new Set(pubs.map(p => p.type).filter(Boolean))];
+  const types = [...new Set(['Book', 'Policy Brief', 'Policy Study', ...pubs.map(p => p.type).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
   return (
     <>
       <h2>Manual entries</h2>

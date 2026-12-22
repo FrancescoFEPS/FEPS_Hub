@@ -6,7 +6,7 @@ import { eventTypeGroup, type Count } from './stats';
 export type ExpectedEntry = Pick<EntryFields, 'title' | 'type' | 'subtype' | 'exact' | 'exactEnd' | 'month' | 'monthEnd' | 'year' | 'status' | 'dateNote' | 'tentative'>;
 export type ExpectedItem = { title: string; label: string; type: string; dateTbc: boolean; notConfirmed: boolean };
 export type Expected = {
-  year: number; total: number; period: [number, number]; yearOnly: number; byType: Count[]; items: ExpectedItem[];
+  year: number; total: number; period: [number, number]; /** January to December (index 0 to 11); year-only items are not in it */ months: number[]; yearOnly: number; byType: Count[]; items: ExpectedItem[];
   /** Entries left out because a page with the same title was already scanned on the website. */
   alreadyOnSite: number;
 };
@@ -23,7 +23,7 @@ export function computeExpected(kind: 'publications' | 'events', entries: Expect
   const wanted = kind === 'publications' ? 'Publication' : 'Event';
   const onSite = new Set(scannedTitles.map(norm));
   const items: ExpectedItem[] = [], byType: Record<string, number> = {};
-  const period: [number, number] = [0, 0];
+  const period: [number, number] = [0, 0], months: number[] = Array(12).fill(0);
   let yearOnly = 0, alreadyOnSite = 0;
   for (const e of entries) {
     if (e.type !== wanted) continue;
@@ -33,9 +33,9 @@ export function computeExpected(kind: 'publications' | 'events', entries: Expect
     if (onSite.has(norm(e.title))) { alreadyOnSite++; continue; }
     const type = kind === 'events' ? eventGroup(e.subtype) : e.subtype || '(no type)';
     byType[type] = (byType[type] || 0) + 1;
-    if (e.exact || e.month) period[+start.slice(5, 7) <= 8 ? 0 : 1]++; else yearOnly++;
+    if (e.exact || e.month) { period[+start.slice(5, 7) <= 8 ? 0 : 1]++; months[+start.slice(5, 7) - 1]++; } else yearOnly++;
     items.push({ title: e.title, label: dateInfo(e).label, type, dateTbc: e.status === 'TBC', notConfirmed: e.tentative });
   }
   items.sort((a, b) => a.label.localeCompare(b.label) || a.title.localeCompare(b.title));
-  return { year, total: items.length, period, yearOnly, byType: Object.keys(byType).map(name => ({ name, count: byType[name] })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), items, alreadyOnSite };
+  return { year, total: items.length, period, months, yearOnly, byType: Object.keys(byType).map(name => ({ name, count: byType[name] })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), items, alreadyOnSite };
 }
