@@ -1,0 +1,128 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, type ItemKind } from '@feps/core';
+import { addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
+import { me } from '@feps/auth';
+import { db } from '@/lib/db';
+import { discover, scanPage, todayBrussels } from '@/lib/scan';
+
+export type StatsResult = { ok: boolean; message: string; log?: string[]; remaining?: number; processed?: number };
+const BATCH = 12, PARALLEL = 4; // a Worker run can only make a limited number of requests
+const fail = (e: unknown): StatsResult => ({ ok: false, message: e instanceof Error ? e.message : String(e) });
+async function admin() { const u = await me(); if (!u.admin) throw new Error('Admins only.'); return u; }
+const isKind = (k: string): k is ItemKind => k === 'publication' || k === 'event';
+
+/** Step 1: finds every page of the site and queues the new ones. Nothing is downloaded yet. */
+export async function discoverAction(kind: string): Promise<StatsResult> {
+  try {
+    await admin();
+    if (!isKind(kind)) return { ok: false, message: 'Unknown kind.' };
+    const r = await discover(kind);
+    if (!r.urls.length) return { ok: false, message: 'No page found (see the details).', log: r.log };
+    const added = await addPendingLinks(db, kind, r.urls);
+    if (kind === 'event') await requeueFinishedEvents(db, todayBrussels());
+    revalidatePath('/stats');
+    return { ok: true, message: `${r.urls.length} page(s) found by ${r.method}, ${added} new.`, log: r.log };
+  } catch (e) { return fail(e); }
+}
+
+/** Step 2: reads the next pages of the queue (run it again until nothing is waiting). */
+export async function scanBatchAction(kind: string): Promise<StatsResult> {
+  try {
+    await admin();
+    if (!isKind(kind)) return { ok: false, message: 'Unknown kind.' };
+    const items = await nextPending(db, kind, BATCH), today = todayBrussels();
+    if (!items.length) return { ok: true, message: 'Nothing waiting to be scanned.', remaining: 0, processed: 0 };
+    let ok = 0, upcoming = 0, errors = 0;
+    for (let i = 0; i < items.length; i += PARALLEL) {
+      await Promise.all(items.slice(i, i + PARALLEL).map(async it => {
+        try {
+          const r = await scanPage(kind, it.link);
+          const status = kind === 'event' && (r.endDate || r.date) >= today && (r.endDate || r.date) !== '' ? 'upcoming' : 'ok';
+          await saveScan(db, it.id, r, status);
+          if (status === 'upcoming') upcoming++; else ok++;
+        } catch (e) { errors++; await markScanError(db, it.id, e instanceof Error ? e.message : String(e)); }
+      }));
+    }
+    revalidatePath('/stats');
+    const remaining = await countPending(db, kind);
+    return { ok: true, remaining, processed: items.length, message: `${items.length} page(s) read: ${ok} added to the statistics${upcoming ? `, ${upcoming} upcoming event(s) left out` : ''}${errors ? `, ${errors} error(s)` : ''}.` };
+  } catch (e) { return fail(e); }
+}
+
+/** One address (publication or event), read immediately. */
+export async function scanUrlAction(url: string): Promise<StatsResult> {
+  try {
+    await admin();
+    const u = url.trim().replace(/[?#].*$/, ''), kind = itemKindOfUrl(u);
+    if (!kind) return { ok: false, message: 'The address must start with https://feps-europe.eu/publication/ or https://feps-europe.eu/event/.' };
+    const link = u.endsWith('/') ? u : u + '/';
+    const id = await queueLink(db, kind, link);
+    try {
+      const r = await scanPage(kind, link), d = r.endDate || r.date;
+      const upcoming = kind === 'event' && d !== '' && d >= todayBrussels();
+      await saveScan(db, id, r, upcoming ? 'upcoming' : 'ok');
+      revalidatePath('/stats');
+      return { ok: true, message: `“${r.title}” read${upcoming ? ' (upcoming event: not counted until it is over)' : ''}.` };
+    } catch (e) { const m = e instanceof Error ? e.message : String(e); await markScanError(db, id, m); revalidatePath('/stats'); return { ok: false, message: m }; }
+  } catch (e) { return fail(e); }
+}
+
+/** Queues again every page of a kind (what='all') or only the pages in error (what='errors'). */
+export async function requeueAction(kind: string, what: string): Promise<StatsResult> {
+  try {
+    await admin();
+    if (!isKind(kind)) return { ok: false, message: 'Unknown kind.' };
+    if (what === 'all') await requeueKind(db, kind); else await requeueErrors(db, kind);
+    revalidatePath('/stats');
+    return { ok: true, message: what === 'all' ? 'Every page is queued again: run “Scan next batch” until nothing is waiting.' : 'The pages in error are queued again.' };
+  } catch (e) { return fail(e); }
+}
+
+// ---- translations (typed by hand)
+export async function addTranslationAction(_prev: StatsResult | null, f: FormData): Promise<StatsResult> {
+  try {
+    const u = await admin();
+    const s = (k: string) => String(f.get(k) ?? '').trim();
+    const title = s('title'), link = s('link'), date = s('date'), original = s('original');
+    if (!title) return { ok: false, message: 'Please give the title.' };
+    if (link && !/^https?:\/\//i.test(link)) return { ok: false, message: 'The link must start with http:// or https://' };
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'The date is not valid.' };
+    let originalTitle = original, originalLink = '';
+    if (original) {
+      const pubs = await listCountedItems(db, 'publication');
+      const norm = (x: string) => x.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+      const hit = pubs.find(p => norm(p.link) === norm(original)) ?? pubs.find(p => p.title.toLowerCase() === original.toLowerCase());
+      if (hit) { originalTitle = hit.title; originalLink = hit.link; } else if (/^https?:\/\//i.test(original)) { originalTitle = ''; originalLink = original; }
+    }
+    await addTranslation(db, { title, language: s('language'), link, date, originalTitle, originalLink, notes: s('notes'), createdBy: u.name });
+    revalidatePath('/stats/translations'); revalidatePath('/stats/publications');
+    return { ok: true, message: `“${title}” added.` };
+  } catch (e) { return fail(e); }
+}
+export async function deleteTranslationAction(id: number): Promise<StatsResult> {
+  try { await admin(); await deleteTranslation(db, id); revalidatePath('/stats/translations'); revalidatePath('/stats/publications'); return { ok: true, message: 'Deleted.' }; } catch (e) { return fail(e); }
+}
+
+// ---- publications or events typed by hand (several documents on one page, or a page the scan cannot read)
+export async function addManualItemAction(_prev: StatsResult | null, f: FormData): Promise<StatsResult> {
+  try {
+    await admin();
+    const s = (k: string) => String(f.get(k) ?? '').trim();
+    const kind = s('kind'), title = s('title'), date = s('date'), endDate = s('endDate'), page = s('link'), main = s('mainTheme');
+    if (!isKind(kind)) return { ok: false, message: 'Please choose publication or event.' };
+    if (!title) return { ok: false, message: 'Please give the title.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'Please give the date (the start date for an event).' };
+    if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < date)) return { ok: false, message: 'The end date is not valid.' };
+    if (page && !/^https?:\/\//i.test(page)) return { ok: false, message: 'The page address must start with http:// or https://' };
+    if (main && !STATS_MAIN_THEMES.includes(main)) return { ok: false, message: 'Unknown main theme.' };
+    const location = kind === 'event' ? s('location') : '';
+    const link = (page.replace(/#.*$/, '') || 'manual') + '#manual-' + Date.now().toString(36);
+    await addManualItem(db, { kind, title, date, endDate: kind === 'event' ? endDate : '', mainTheme: main, otherThemes: '', type: s('type'), location, locationGroup: locationGroup(location), people: '', network: s('network').split(',').map(x => x.trim()).filter(Boolean).join(', '), link, notes: s('notes') });
+    revalidatePath('/stats', 'layout');
+    return { ok: true, message: `“${title}” added to the statistics.` };
+  } catch (e) { return fail(e); }
+}
+export async function deleteManualItemAction(id: number): Promise<StatsResult> {
+  try { await admin(); await deleteManualItem(db, id); revalidatePath('/stats', 'layout'); return { ok: true, message: 'Deleted.' }; } catch (e) { return fail(e); }
+}

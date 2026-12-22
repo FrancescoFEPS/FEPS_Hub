@@ -1,0 +1,4 @@
+# Local preview (npm run preview). Copy to .dev.vars
+DATABASE_URL=
+CLERK_SECRET_KEY=
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
