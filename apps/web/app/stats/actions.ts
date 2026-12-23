@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { EVENT_TYPE_NAMES, STATS_FIRST_YEAR, STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, scanStatus, type ItemKind } from '@feps/core';
-import { addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, listOptions, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
+import { getStatsItem, updateStatsItem, addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, listOptions, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
 import { me } from '@feps/auth';
 import { db } from '@/lib/db';
 import { discover, scanPage, todayBrussels } from '@/lib/scan';
@@ -50,6 +50,16 @@ export async function scanBatchAction(kind: string): Promise<StatsResult> {
   } catch (e) { return fail(e); }
 }
 
+/** Reads one queued page right now. */
+async function scanLink(kind: ItemKind, id: number, link: string): Promise<StatsResult> {
+  try {
+    const r = await scanPage(kind, link), status = scanStatus(kind, r, todayBrussels());
+    await saveScan(db, id, r, status);
+    revalidatePath('/stats', 'layout');
+    return { ok: true, message: `“${r.title}” read${status === 'upcoming' ? ' (upcoming event: not counted until it is over)' : status === 'old' ? ` (dated before ${STATS_FIRST_YEAR}: left out of the statistics)` : ''}.` };
+  } catch (e) { const m = e instanceof Error ? e.message : String(e); await markScanError(db, id, m); revalidatePath('/stats', 'layout'); return { ok: false, message: m }; }
+}
+
 /** One address (publication or event), read immediately. */
 export async function scanUrlAction(url: string): Promise<StatsResult> {
   try {
@@ -57,13 +67,40 @@ export async function scanUrlAction(url: string): Promise<StatsResult> {
     const u = url.trim().replace(/[?#].*$/, ''), kind = itemKindOfUrl(u);
     if (!kind) return { ok: false, message: 'The address must start with https://feps-europe.eu/publication/ or https://feps-europe.eu/event/.' };
     const link = u.endsWith('/') ? u : u + '/';
-    const id = await queueLink(db, kind, link);
-    try {
-      const r = await scanPage(kind, link), status = scanStatus(kind, r, todayBrussels());
-      await saveScan(db, id, r, status);
-      revalidatePath('/stats');
-      return { ok: true, message: `“${r.title}” read${status === 'upcoming' ? ' (upcoming event: not counted until it is over)' : status === 'old' ? ` (dated before ${STATS_FIRST_YEAR}: left out of the statistics)` : ''}.` };
-    } catch (e) { const m = e instanceof Error ? e.message : String(e); await markScanError(db, id, m); revalidatePath('/stats'); return { ok: false, message: m }; }
+    return await scanLink(kind, await queueLink(db, kind, link), link);
+  } catch (e) { return fail(e); }
+}
+
+/** Reads a row again from its page: what was corrected by hand is replaced by what the page says. */
+export async function rescanItemAction(id: number): Promise<StatsResult> {
+  try {
+    await admin();
+    const it = await getStatsItem(db, id);
+    if (!it || !isKind(it.kind)) return { ok: false, message: 'This row no longer exists.' };
+    if (it.status === 'manual' || !it.link.startsWith('http')) return { ok: false, message: 'An entry typed by hand has no page to read.' };
+    return await scanLink(it.kind, await queueLink(db, it.kind, it.link), it.link);
+  } catch (e) { return fail(e); }
+}
+
+/** Correction of a row typed by the admin. A corrected row is kept as it is: a scan never overwrites it. */
+export async function updateItemAction(_prev: StatsResult | null, f: FormData): Promise<StatsResult> {
+  try {
+    await admin();
+    const it = await getStatsItem(db, Number(f.get('id')));
+    if (!it || !isKind(it.kind)) return { ok: false, message: 'This row no longer exists.' };
+    const s = (k: string) => String(f.get(k) ?? '').trim(), ev = it.kind === 'event';
+    const title = s('title'), date = s('date'), endDate = ev ? s('endDate') : '', main = s('mainTheme');
+    if (!title) return { ok: false, message: 'Please give the title.' };
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'The date is not valid.' };
+    if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < date)) return { ok: false, message: 'The end date is not valid.' };
+    if (main && main !== it.mainTheme && !STATS_MAIN_THEMES.includes(main)) return { ok: false, message: 'Unknown main theme.' };
+    const list = (k: string) => [...new Set(s(k).split(',').map(x => x.trim()).filter(Boolean))];
+    const location = ev ? s('location') : '';
+    const status = it.status === 'manual' ? 'manual' : (st => (st === 'ok' ? 'edited' : st))(scanStatus(it.kind, { date, endDate }, todayBrussels()));
+    await updateStatsItem(db, it.id, { title, subtitle: s('subtitle'), date, endDate, mainTheme: main, otherThemes: list('otherThemes').filter(t => t !== main).join(', '), type: s('type'), location, locationGroup: locationGroup(location),
+      people: list('people').join(', '), network: list('network').join(', '), notes: s('notes') }, status);
+    revalidatePath('/stats', 'layout');
+    return { ok: true, message: status === 'old' ? `Saved. The date is before ${STATS_FIRST_YEAR}: this row is left out of the statistics.` : status === 'upcoming' ? 'Saved. This event is not over yet: it is not counted until it is.' : 'Saved. This row is kept as you corrected it.' };
   } catch (e) { return fail(e); }
 }
 

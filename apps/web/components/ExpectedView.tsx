@@ -1,6 +1,6 @@
 import type { Expected } from '@feps/core';
 import { MONTH_ABBR } from '@feps/core';
-import { H, Table } from './StatsView';
+import { H, Table } from './StatsTable';
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const quarters = (m: number[]) => [0, 1, 2, 3].map(q => sum(m.slice(q * 3, q * 3 + 3)));

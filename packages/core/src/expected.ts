@@ -11,6 +11,8 @@ export type Expected = {
   alreadyOnSite: number;
 };
 const norm = (s: string) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** Calendar sub-type of a publication -> the types of the website (anything else is an Other Publication). */
+export const pubStatsType = (subtype: string) => ['Policy Brief', 'Policy Study', 'Book'].find(t => t.toLowerCase() === String(subtype || '').trim().toLowerCase()) ?? 'Other Publication';
 /** Calendar sub-type of an event -> the three event types of the statistics. */
 const eventGroup = (subtype: string) => (/expert|closed/i.test(subtype) ? 'Expert meeting' : /training/i.test(subtype) ? 'Training' : eventTypeGroup(subtype));
 
@@ -31,7 +33,7 @@ export function computeExpected(kind: 'publications' | 'events', entries: Expect
     if (start === '9999-12-31' || +start.slice(0, 4) !== year) continue;
     if (!(e.status === 'TBC' || end >= today)) continue;
     if (onSite.has(norm(e.title))) { alreadyOnSite++; continue; }
-    const type = kind === 'events' ? eventGroup(e.subtype) : e.subtype || '(no type)';
+    const type = kind === 'events' ? eventGroup(e.subtype) : pubStatsType(e.subtype);
     byType[type] = (byType[type] || 0) + 1;
     if (e.exact || e.month) { period[+start.slice(5, 7) <= 8 ? 0 : 1]++; months[+start.slice(5, 7) - 1]++; } else yearOnly++;
     items.push({ title: e.title, label: dateInfo(e).label, type, dateTbc: e.status === 'TBC', notConfirmed: e.tentative });

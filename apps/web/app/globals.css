@@ -184,3 +184,9 @@ h4{margin:18px 0 6px;font-size:14px}
 .ldetail{display:grid;gap:3px;margin-top:5px;font-size:13px;font-weight:400;cursor:default}.ldetail .dl{display:inline;font-size:12px}.ldetail .dv{display:inline}
 .fc .fc-list-event-title{cursor:pointer}
 .tbc-item{flex-direction:column;align-items:stretch;gap:4px}.tbc-main{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* ---- charts (hover for the detail) */
+.chartbox{position:relative;width:100%;max-width:860px;margin:6px 0 12px}
+.chartrow{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 12px}.chartrow>div{flex:1 1 380px;min-width:300px}
+.chartcap{font-weight:700;font-size:13px;color:var(--ink2);margin-top:6px}
+.chips a.chip{text-decoration:none;color:inherit}.chips a.chip.active{color:#fff}

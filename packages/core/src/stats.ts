@@ -19,6 +19,8 @@ export type Stats = {
   total: number; dated: number; undated: number; translations: number;
   years: number[];
   perYear: Record<number, number>; translationsPerYear: Record<number, number>;
+  /** items per month (index 0 to 11) of each year, translations not included */
+  monthPerYear: Record<number, number[]>;
   period: Record<number, [number, number]>; translationsPeriod: Record<number, [number, number]>;
   types: Count[]; noType: number; typePerYear: PerYear;
   themes: Count[]; themePerYear: PerYear;
@@ -49,7 +51,7 @@ const half = (d: string) => (+d.slice(5, 7) <= 8 ? 0 : 1);
 export function computeStats(kind: 'publications' | 'events', all: StatRow[], translations: { date: string }[] = []): Stats {
   const rows = all.filter(r => { const y = yearOf(r.date); return y === null || y >= STATS_FIRST_YEAR; });
   const tr = kind === 'publications' ? translations.filter(r => { const y = yearOf(r.date); return y === null || y >= STATS_FIRST_YEAR; }) : [];
-  const perYear: Record<number, number> = {}, translationsPerYear: Record<number, number> = {};
+  const perYear: Record<number, number> = {}, translationsPerYear: Record<number, number> = {}, monthPerYear: Record<number, number[]> = {};
   const period: Record<number, [number, number]> = {}, translationsPeriod: Record<number, [number, number]> = {};
   const typeCount: Record<string, number> = {}, themeCount: Record<string, number> = {}, netAll: Record<string, number> = {}, netSince: Record<string, number> = {};
   const locCount: Record<string, number> = {}, evCount: Record<string, number> = {};
@@ -61,7 +63,7 @@ export function computeStats(kind: 'publications' | 'events', all: StatRow[], tr
 
   for (const r of rows) {
     const y = yearOf(r.date);
-    if (y !== null) { dated++; years.add(y); perYear[y] = (perYear[y] || 0) + 1; (period[y] ??= [0, 0])[half(r.date)]++; }
+    if (y !== null) { dated++; years.add(y); perYear[y] = (perYear[y] || 0) + 1; (period[y] ??= [0, 0])[half(r.date)]++; (monthPerYear[y] ??= Array(12).fill(0))[+r.date.slice(5, 7) - 1]++; }
     const type = r.type.trim();
     if (type) { typeCount[type] = (typeCount[type] || 0) + 1; bump(typePerYear, type, y); } else { noType++; bump(typePerYear, NO_TYPE, y); }
     const main = foldTheme(r.mainTheme);
@@ -94,7 +96,7 @@ export function computeStats(kind: 'publications' | 'events', all: StatRow[], tr
   const topSince = sortDesc(netSince).slice(0, NETWORK_TOP).map(c => c.name);
   return {
     kind, total: rows.length, dated, undated: rows.length - dated, translations: tr.length,
-    years: filled, perYear, translationsPerYear, period, translationsPeriod,
+    years: filled, perYear, translationsPerYear, monthPerYear, period, translationsPeriod,
     types: typeList, noType, typePerYear,
     themes: themeList, themePerYear,
     networks: sortDesc(netAll).slice(0, NETWORK_TOP), networkPerYear, networksSince: topSince,
@@ -110,4 +112,10 @@ export function scanStatus(kind: 'publication' | 'event', r: { date: string; end
   if (r.date && r.date < `${STATS_FIRST_YEAR}-01-01`) return 'old';
   const end = r.endDate || r.date;
   return kind === 'event' && end !== '' && end >= today ? 'upcoming' : 'ok';
+}
+
+/** Where a theme name belongs: its main theme, and whether it is a sub-theme ('' when unknown). */
+export function themeInfo(name: string): { main: string; sub: boolean } {
+  const main = foldTheme(name);
+  return { main, sub: !!main && main.toLowerCase() !== String(name).trim().toLowerCase() };
 }

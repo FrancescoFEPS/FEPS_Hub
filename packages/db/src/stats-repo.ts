@@ -23,7 +23,7 @@ export async function addPendingLinks(db: Db, kind: ItemKind, links: string[]) {
 export const requeueFinishedEvents = (db: Db, today: string) =>
   db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, 'event'), eq(statsItems.status, 'upcoming'), lt(statsItems.endDate, today)));
 /** Everything of a kind is read again (notes typed by hand are kept). */
-export const requeueKind = (db: Db, kind: ItemKind) => db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, kind), notInArray(statsItems.status, ['manual', 'old'])));
+export const requeueKind = (db: Db, kind: ItemKind) => db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, kind), notInArray(statsItems.status, ['manual', 'old', 'edited'])));
 export const nextPending = (db: Db, kind: ItemKind, limit: number) =>
   db.select({ id: statsItems.id, link: statsItems.link }).from(statsItems).where(and(eq(statsItems.kind, kind), eq(statsItems.status, 'pending'))).orderBy(asc(statsItems.id)).limit(limit);
 export const saveScan = (db: Db, id: number, r: ScanResult, status: 'ok' | 'upcoming' | 'old') =>
@@ -36,7 +36,7 @@ export const markScanError = (db: Db, id: number, error: string) => db.update(st
 /** Errors are tried again at the next batch. */
 export const requeueErrors = (db: Db, kind: ItemKind) => db.update(statsItems).set({ status: 'pending' }).where(and(eq(statsItems.kind, kind), eq(statsItems.status, 'error')));
 
-export const listCountedItems = (db: Db, kind: ItemKind) => db.select().from(statsItems).where(and(eq(statsItems.kind, kind), inArray(statsItems.status, ['ok', 'manual']))).orderBy(desc(statsItems.date));
+export const listCountedItems = (db: Db, kind: ItemKind) => db.select().from(statsItems).where(and(eq(statsItems.kind, kind), inArray(statsItems.status, ['ok', 'manual', 'edited']))).orderBy(desc(statsItems.date));
 export const listItemsByStatus = (db: Db, statuses: string[], limit = 100) => db.select().from(statsItems).where(inArray(statsItems.status, statuses)).orderBy(desc(statsItems.scannedAt)).limit(limit);
 export const listRecentScans = (db: Db, limit = 30) => db.select().from(statsItems).where(ne(statsItems.status, 'pending')).orderBy(desc(statsItems.scannedAt)).limit(limit);
 
@@ -61,3 +61,12 @@ export type ManualItem = Pick<ScanResult, 'kind' | 'title' | 'date' | 'endDate' 
 export const addManualItem = (db: Db, r: ManualItem) => db.insert(statsItems).values({ ...r, status: 'manual', scannedAt: new Date() });
 export const listManualItems = (db: Db) => db.select().from(statsItems).where(eq(statsItems.status, 'manual')).orderBy(desc(statsItems.date), desc(statsItems.id));
 export const deleteManualItem = (db: Db, id: number) => db.delete(statsItems).where(and(eq(statsItems.id, id), eq(statsItems.status, 'manual')));
+
+// ---- the complete list of the scans, and the corrections typed by hand
+export const listAllItems = (db: Db) => db.select().from(statsItems).orderBy(desc(statsItems.date), desc(statsItems.id));
+export async function getStatsItem(db: Db, id: number) {
+  const [r] = await db.select().from(statsItems).where(eq(statsItems.id, id));
+  return r ?? null;
+}
+export type ItemEdit = Pick<StatsItemRow, 'title' | 'subtitle' | 'date' | 'endDate' | 'mainTheme' | 'otherThemes' | 'type' | 'location' | 'locationGroup' | 'people' | 'network' | 'notes'>;
+export const updateStatsItem = (db: Db, id: number, r: ItemEdit, status: string) => db.update(statsItems).set({ ...r, status, error: '' }).where(eq(statsItems.id, id));
