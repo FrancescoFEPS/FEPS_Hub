@@ -35,15 +35,18 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
   const [fix, setFix] = useState(false);
   const toFix = (r: ItemView) => (r.replacedBy ? [] : problems(r));
   const fixCount = rows.filter(r => toFix(r).length).length;
+  // events that are not over are not counted: they only show when the status "upcoming" is chosen
+  const listed = useMemo(() => rows.filter(r => r.status !== 'upcoming'), [rows]);
+  const upcoming = rows.length - listed.length;
   const opts = useMemo(() => ({
-    years: [...new Set(rows.map(r => r.date.slice(0, 4)).filter(Boolean))].sort().reverse(),
-    themes: [...new Set(rows.map(r => r.mainTheme).filter(Boolean))].sort(),
-    types: [...new Set(rows.map(r => r.type).filter(Boolean))].sort(),
-    locs: [...new Set(rows.map(r => r.locationGroup).filter(Boolean))].sort(),
+    years: [...new Set(listed.map(r => r.date.slice(0, 4)).filter(Boolean))].sort().reverse(),
+    themes: [...new Set(listed.map(r => r.mainTheme).filter(Boolean))].sort(),
+    types: [...new Set(listed.map(r => r.type).filter(Boolean))].sort(),
+    locs: [...new Set(listed.map(r => r.locationGroup).filter(Boolean))].sort(),
     statuses: [...new Set(rows.map(r => r.status))].sort(),
-  }), [rows]);
+  }), [rows, listed]);
   const t = q.trim().toLowerCase();
-  const shown = useMemo(() => rows.filter(r =>
+  const shown = useMemo(() => (status === 'upcoming' ? rows : listed).filter(r =>
     (!status || r.status === status) && (!year || (year === 'none' ? !r.date : r.date.startsWith(year))) && (!theme || r.mainTheme === theme)
     && (!type || r.type === type) && (!loc || r.locationGroup === loc) && (!notes || r.notes) && (!fix || toFix(r).length > 0) &&
     (!t || [r.title, r.subtitle, r.link, r.mainTheme, r.otherThemes, r.type, r.location, r.people, r.network, r.notes].join(' ').toLowerCase().includes(t))), [rows, t, status, year, theme, type, loc, notes, fix]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,7 +65,7 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
         {ev && <select value={loc} onChange={e => f(setLoc)(e.target.value)}><option value="">Every location group</option>{opts.locs.map(x => <option key={x}>{x}</option>)}</select>}
         <label className="inline"><input type="checkbox" checked={notes} onChange={e => f(setNotes)(e.target.checked)} /> With notes</label>
       </div>
-      <div className="hint">{shown.length} of {rows.length} {noun}{rows.length === 1 ? '' : 's'}{pages > 1 ? ` · page ${cur + 1} of ${pages}` : ''}. Click a title to see or correct everything the scan read.</div>
+      <div className="hint">{shown.length} of {status === 'upcoming' ? rows.length : listed.length} {noun}s{upcoming && status !== 'upcoming' ? ` · ${upcoming} upcoming hidden (not counted)` : ''}{pages > 1 ? ` · page ${cur + 1} of ${pages}` : ''}. Click a title to see or correct everything the scan read.</div>
       <div className="twrap"><table className="tbl">
         <thead><tr><th>Title</th><th>Link</th>{ev ? <><th>Start date</th><th>End date</th><th>Location</th><th>Location group</th><th>Type</th></> : <th>Date</th>}
           <th>Main theme</th><th>Other themes</th>{!ev && <th>Type of publication</th>}<th>{ev ? 'Speakers' : 'Authors'}</th><th>Network</th>

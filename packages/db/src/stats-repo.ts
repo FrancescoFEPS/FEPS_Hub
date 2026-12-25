@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import type { ItemKind, ScanResult } from '@feps/core';
 import type { Db } from './client';
 import { statsItems, statsTranslations } from './schema';
@@ -38,7 +38,7 @@ export const requeueErrors = (db: Db, kind: ItemKind) => db.update(statsItems).s
 
 export const listCountedItems = (db: Db, kind: ItemKind) => db.select().from(statsItems).where(and(eq(statsItems.kind, kind), inArray(statsItems.status, ['ok', 'manual', 'edited']))).orderBy(desc(statsItems.date));
 export const listItemsByStatus = (db: Db, statuses: string[], limit = 100) => db.select().from(statsItems).where(inArray(statsItems.status, statuses)).orderBy(desc(statsItems.scannedAt)).limit(limit);
-export const listRecentScans = (db: Db, limit = 30) => db.select().from(statsItems).where(ne(statsItems.status, 'pending')).orderBy(desc(statsItems.scannedAt)).limit(limit);
+export const listRecentScans = (db: Db, limit = 30) => db.select().from(statsItems).where(notInArray(statsItems.status, ['pending', 'upcoming'])).orderBy(desc(statsItems.scannedAt)).limit(limit);
 
 export const listTranslations = (db: Db) => db.select().from(statsTranslations).orderBy(desc(statsTranslations.date), desc(statsTranslations.id));
 export const addTranslation = (db: Db, r: { title: string; language: string; link: string; date: string; originalTitle: string; originalLink: string; notes: string; createdBy: string }) =>
