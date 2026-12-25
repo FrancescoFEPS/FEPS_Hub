@@ -71,3 +71,5 @@ export async function scanPage(kind: ItemKind, url: string): Promise<ScanResult>
   return r;
 }
 export const todayBrussels = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
+/** 2026-12-23 -> 23 December 2026 */
+export const longDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

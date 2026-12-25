@@ -31,3 +31,9 @@ SQL files in `packages/db/sql/` in the Neon SQL Editor (`0002-options.sql` adds 
 - Editor of one module: `{"role":"editor","editorOf":["calendar"]}` or `["books"]` (or both)
 - The Statistics section (scan of the website, publication and event statistics, translations) is for admins only.
 - Member: nothing to set. Anyone with an @feps-europe.eu account can propose entries and books.
+
+## PowerPoint of the statistics
+The Publications and Events statistics pages have a “PowerPoint” button (built in the browser). To get the logo on the slides, put the background image at `apps/web/public/ppt-background.png` (PPT_Background_with_Logo.png, 16:9). Without it the slides are white.
+
+## PowerPoint of the statistics
+The Publications and Events statistics pages have a “PowerPoint” button (admins). The file is built in the browser (pptxgenjs). The slide background with the wave lines and the FEPS logo is `apps/web/public/ppt-background.png`: it is only used by this export (replace the file to change it).

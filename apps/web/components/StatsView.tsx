@@ -1,16 +1,17 @@
-import Link from 'next/link';
-import { EVENT_TYPE_NAMES, MONTH_ABBR, MONTH_NAMES, STATS_FIRST_YEAR, TRANSLATIONS, type Expected, type PerYear, type Stats } from '@feps/core';
-import { EXPECTED_COLOR, LOCATION_COLORS, MONTH_COLORS, QUARTER_COLORS, RED, TRANS_COLOR, TYPE_COLORS, colorFor, themeColor } from '@/lib/ui';
+import { EVENT_TYPE_NAMES, STATS_FIRST_YEAR, TRANSLATIONS, type Expected, type PerYear, type Stats } from '@feps/core';
+import { EXPECTED_COLOR, LOCATION_COLORS, RED, TRANS_COLOR, TYPE_COLORS, colorFor, textOn, themeColor } from '@/lib/ui';
 import { ColumnChart, PieChart, type Series, type Slice } from './Charts';
 import { H, Table } from './StatsTable';
+import { PeriodPies } from './PeriodPies';
 
 const pct = (n: number, total: number) => (total ? `${Math.round((n / total) * 1000) / 10}%` : '');
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
-function Heat({ rows, years, data, colors }: { rows: string[]; years: number[]; data: PerYear; colors?: (r: string) => string | undefined }) {
+function Heat({ rows, years, data, colors, headFill }: { rows: string[]; years: number[]; data: PerYear; colors?: (r: string) => string | undefined; headFill?: string }) {
+  const th = headFill ? { background: headFill, color: textOn(headFill) } : undefined;
   const max = Math.max(1, ...rows.flatMap(r => years.map(y => data[r]?.[y] ?? 0)));
   return (
-    <div className="twrap"><table className="tbl"><thead><tr><th>&nbsp;</th>{years.map(y => <th key={y}>{y}</th>)}<th>Total</th></tr></thead>
+    <div className="twrap"><table className="tbl"><thead><tr><th style={th}>&nbsp;</th>{years.map(y => <th key={y} style={th}>{y}</th>)}<th style={th}>Total</th></tr></thead>
       <tbody>{rows.map(r => { const total = years.reduce((s, y) => s + (data[r]?.[y] ?? 0), 0); return (
         <tr key={r}><td className="strong" style={colors?.(r) ? { borderLeft: `4px solid ${colors(r)}` } : undefined}>{r}</td>
           {years.map(y => { const v = data[r]?.[y] ?? 0; return <td key={y} style={{ background: v ? `rgba(186,9,9,${0.12 + (v / max) * 0.55})` : undefined, textAlign: 'center' }}>{v || ''}</td>; })}
@@ -60,7 +61,7 @@ function TypeSection({ noun, names, published, perYear, expBy, ys, ey, hasExp, t
 }
 
 /** The statistics of the Google Sheet dashboards (from 2022), for publications or events. */
-export function StatsView({ s, expected, pieYear, basePath }: { s: Stats; expected: Expected; pieYear: string; basePath: string }) {
+export function StatsView({ s, expected }: { s: Stats; expected: Expected }) {
   const ev = s.kind === 'events', done = ev ? 'Already held' : 'Already published', noun = ev ? 'Events' : 'Publications';
   const hasExp = expected.total > 0, ey = expected.year;
   const ys = [...s.years];
@@ -72,9 +73,6 @@ export function StatsView({ s, expected, pieYear, basePath }: { s: Stats; expect
   const tot = s.dated + s.translations;
   if (!s.total && !s.translations && !hasExp) return <p className="hint">Nothing to show yet: scan the site first (Scan tab).</p>;
 
-  // pies by quarter and by month (a year, or every year)
-  const months = Array.from({ length: 12 }, (_, m) => (pieYear === 'all' ? sum(Object.values(s.monthPerYear).map(a => a[m])) : s.monthPerYear[+pieYear]?.[m] ?? 0));
-  const quarters = [0, 1, 2, 3].map(q => sum(months.slice(q * 3, q * 3 + 3)));
   const colsPeriod = ys.flatMap(y => [`${y}\nJan–Aug`, `${y}\nSep–Dec`, ...(!ev && trY(y) ? [`${y}\nTranslations`] : [])]);
   const pv = (f: (y: number, k: 'a' | 'b' | 't') => number) => ys.flatMap(y => [f(y, 'a'), f(y, 'b'), ...(!ev && trY(y) ? [f(y, 't')] : [])]);
 
@@ -117,13 +115,7 @@ export function StatsView({ s, expected, pieYear, basePath }: { s: Stats; expect
           return [String(y), p[0], p[1], ...(ev ? [] : [trY(y)]), ...(hasExp ? (y === ey ? [e[0], e[1]] : ['', '']) : []), p[0] + p[1] + trY(y) + e[0] + e[1]]; })} />
 
       <H>{noun} by quarter and by month</H>
-      <div className="chips">{[['all', 'All years'], ...ys.filter(y => s.monthPerYear[y]).map(y => [String(y), String(y)])].map(([v, l]) =>
-        <Link key={v} href={`${basePath}?year=${v}`} className={'chip' + (pieYear === v ? ' active' : '')}>{l}</Link>)}</div>
-      <p className="hint">{done} only{!ev ? ', translations not included' : ''}: what is still expected is in the Expected tab.</p>
-      <Row>
-        <div><Cap>By quarter</Cap><PieChart slices={['Q1 (Jan–Mar)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Oct–Dec)'].map((label, i) => ({ label, value: quarters[i], color: QUARTER_COLORS[i] }))} /></div>
-        <div><Cap>By month</Cap><PieChart slices={MONTH_NAMES.map((label, i) => ({ label: MONTH_ABBR[i], value: months[i], color: MONTH_COLORS[i] }))} /></div>
-      </Row>
+      <PeriodPies monthPerYear={s.monthPerYear} years={ys} done={done} note={!ev ? ', translations not included' : ''} />
 
       {hasExp && <>
         <H>Expected until 31 December {ey}</H>
@@ -165,8 +157,12 @@ export function StatsView({ s, expected, pieYear, basePath }: { s: Stats; expect
       <H>Top networks per year</H>
       <Heat rows={s.networksSince} years={ys} data={s.networkPerYear} />
       <H>Networks by main theme</H>
+      <p className="hint">The ten networks most present in each main theme, per year.</p>
       {Object.entries(s.networksByTheme).filter(([, v]) => v.length).map(([theme, list]) => (
-        <div key={theme}><h4 style={{ borderLeft: `4px solid ${themeColor(theme)}`, paddingLeft: 8 }}>{theme}</h4><Table head={['Network', 'Count']} rows={list.map(c => [c.name, c.count])} /></div>))}
+        <div key={theme} className="themeblock">
+          <div className="themeband" style={{ background: themeColor(theme), color: textOn(themeColor(theme)) }}>{theme}</div>
+          <Heat rows={list.map(c => c.name)} years={ys} data={s.networksByThemePerYear[theme] ?? {}} headFill={themeColor(theme)} />
+        </div>))}
     </>
   );
 }

@@ -11,7 +11,7 @@ export function ScanPanel({ counts }: { counts: { kind: string; status: string; 
   const [pending, start] = useTransition();
   const router = useRouter();
   const n = (kind: string, status: string) => counts.find(c => c.kind === kind && c.status === status)?.n ?? 0;
-  const run = (fn: () => Promise<StatsResult>) => start(async () => { setMsg(await fn()); router.refresh(); });
+  const run = (fn: () => Promise<StatsResult>) => start(async () => { try { setMsg(await fn()); } catch { setMsg({ ok: false, message: 'The server did not answer (it may be restarting). Try again in a moment.' }); } router.refresh(); });
   return (
     <div className="f">
       {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.message}{msg.log && <details><summary>Details</summary><ul>{msg.log.map((l, i) => <li key={i}>{l}</li>)}</ul></details>}</div>}

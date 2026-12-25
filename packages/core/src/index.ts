@@ -7,3 +7,5 @@ export * from './books';
 export * from './scan';
 export * from './stats';
 export * from './expected';
+export * from './colors';
+export * from './deck';

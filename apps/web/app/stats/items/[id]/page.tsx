@@ -21,7 +21,7 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   const related = [['Related events', cards(it.relatedEvents)], ['Related publications', cards(it.relatedPublications)]] as const;
   return (
     <>
-      <p><Link href="/stats/items" className="editlink">← All scans</Link></p>
+      <p><Link href={`/stats/items/${it.kind === 'event' ? 'events' : 'publications'}`} className="editlink">← {it.kind === 'event' ? 'Event' : 'Publication'} scans</Link></p>
       <h2>{it.title || it.link}</h2>
       <div className="card">
         <div className="meta">{it.kind} · status <b>{it.status}</b>{it.scannedAt ? ` · read ${stamp(it.scannedAt)}` : ''}{it.link.startsWith('http') && <> · <a href={it.link.replace(/#.*$/, '')} target="_blank" rel="noreferrer">open the page</a></>}</div>

@@ -21,7 +21,7 @@ export async function discoverAction(kind: string): Promise<StatsResult> {
     if (!r.urls.length) return { ok: false, message: 'No page found (see the details).', log: r.log };
     const added = await addPendingLinks(db, kind, r.urls);
     if (kind === 'event') await requeueFinishedEvents(db, todayBrussels());
-    revalidatePath('/stats');
+    revalidatePath('/stats', 'layout');
     return { ok: true, message: `${r.urls.length} page(s) found by ${r.method}, ${added} new.`, log: r.log };
   } catch (e) { return fail(e); }
 }
@@ -44,7 +44,7 @@ export async function scanBatchAction(kind: string): Promise<StatsResult> {
         } catch (e) { errors++; await markScanError(db, it.id, e instanceof Error ? e.message : String(e)); }
       }));
     }
-    revalidatePath('/stats');
+    revalidatePath('/stats', 'layout');
     const remaining = await countPending(db, kind);
     return { ok: true, remaining, processed: items.length, message: `${items.length} page(s) read: ${ok} added to the statistics${upcoming ? `, ${upcoming} upcoming event(s) left out` : ''}${old ? `, ${old} before ${STATS_FIRST_YEAR} left out` : ''}${errors ? `, ${errors} error(s)` : ''}.` };
   } catch (e) { return fail(e); }
@@ -110,7 +110,7 @@ export async function requeueAction(kind: string, what: string): Promise<StatsRe
     await admin();
     if (!isKind(kind)) return { ok: false, message: 'Unknown kind.' };
     if (what === 'all') await requeueKind(db, kind); else await requeueErrors(db, kind);
-    revalidatePath('/stats');
+    revalidatePath('/stats', 'layout');
     return { ok: true, message: what === 'all' ? 'Every page is queued again: run “Scan next batch” until nothing is waiting.' : 'The pages in error are queued again.' };
   } catch (e) { return fail(e); }
 }

@@ -120,7 +120,7 @@ export function locationGroup(location: string): string {
   if (!t) return '';
   if (/(^|[^a-z])(online|on-line|webinar|virtual|zoom|webex|livestream|microsoft teams|ms teams)($|[^a-z])/.test(t)) return 'Online';
   if (HQ_RE.test(t)) return 'FEPS HQ';
-  if (/brussels|bruxelles|brussel/.test(t)) return 'Brussels (outside FEPS HQ)';
+  if (/brussels|bruxelles|brussel/.test(t) || (/european parliament|parlement europeen/.test(t) && !/strasbourg/.test(t))) return 'Brussels (outside FEPS HQ)';
   if (hasWord(t, EU_COUNTRIES) || hasWord(t, EU_CITIES)) return 'EU (outside Brussels)';
   const title = looksLikeTitle(t);
   if (hasWord(t, NON_EU_PLACES) || (t.indexOf(',') !== -1 && !title)) return 'Outside the EU';

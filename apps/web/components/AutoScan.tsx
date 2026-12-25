@@ -24,12 +24,12 @@ export function AutoScan({ hasItems }: { hasItems: Record<string, boolean> }) {
         try { last = Number(localStorage.getItem('stats-discovery-' + kind) ?? 0); } catch { /* private mode */ }
         if (!hasItems[kind] || Date.now() - last > DAY) {
           setMsg(`Looking for new ${label} on feps-europe.eu…`);
-          const d = await discoverAction(kind);
+          const d = await discoverAction(kind).catch(() => ({ ok: false, message: 'the server did not answer (is it restarting?)' }));
           if (d.ok) { changed = true; try { localStorage.setItem('stats-discovery-' + kind, String(Date.now())); } catch { /* ignore */ } }
           else errs.push(`${label}: ${d.message}`);
         }
         for (let i = 0; i < 300; i++) {
-          const r = await scanBatchAction(kind);
+          const r = await scanBatchAction(kind).catch(() => ({ ok: false, message: 'the server did not answer (is it restarting?)', processed: 0, remaining: 0 }));
           if (!r.ok) { errs.push(`${label}: ${r.message}`); break; }
           if (r.processed) changed = true;
           if (!r.remaining) break;
