@@ -1,10 +1,10 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { EVENT_TYPE_NAMES, STATS_FIRST_YEAR, STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, scanStatus, type ItemKind } from '@feps/core';
+import { EVENT_TYPE_NAMES, STATS_FIRST_YEAR, STATS_MAIN_THEMES, itemKindOfUrl, locationGroup, scanStatus, type ItemKind, type PageDoc } from '@feps/core';
 import { getStatsItem, updateStatsItem, addManualItem, addPendingLinks, addTranslation, countPending, deleteManualItem, deleteTranslation, listCountedItems, listOptions, markScanError, nextPending, queueLink, requeueErrors, requeueFinishedEvents, requeueKind, saveScan } from '@feps/db';
 import { me } from '@feps/auth';
 import { db } from '@/lib/db';
-import { discover, scanPage, todayBrussels } from '@/lib/scan';
+import { discover, pageDocuments, scanPage, todayBrussels } from '@/lib/scan';
 
 export type StatsResult = { ok: boolean; message: string; log?: string[]; remaining?: number; processed?: number };
 const BATCH = 12, PARALLEL = 4; // a Worker run can only make a limited number of requests
@@ -164,4 +164,36 @@ export async function addManualItemAction(_prev: StatsResult | null, f: FormData
 }
 export async function deleteManualItemAction(id: number): Promise<StatsResult> {
   try { await admin(); await deleteManualItem(db, id); revalidatePath('/stats', 'layout'); return { ok: true, message: 'Deleted.' }; } catch (e) { return fail(e); }
+}
+
+// ---- sub-entries: the documents inside one page
+async function pageRow(id: number) {
+  const it = await getStatsItem(db, id);
+  if (!it || !isKind(it.kind)) throw new Error('This row no longer exists.');
+  if (it.status === 'manual' || !it.link.startsWith('http')) throw new Error('Only a page read on the website can hold sub-entries.');
+  return it;
+}
+export async function findDocumentsAction(id: number): Promise<StatsResult & { docs?: PageDoc[] }> {
+  try {
+    await admin();
+    const docs = await pageDocuments((await pageRow(id)).link);
+    return { ok: true, docs, message: docs.length ? `${docs.length} PDF(s) found. Untick what is not a publication.` : 'No PDF with a title found on this page: type the sub-entries below.' };
+  } catch (e) { return fail(e); }
+}
+export async function addSubItemsAction(id: number, list: { url: string; title: string; authors: string; date: string }[]): Promise<StatsResult> {
+  try {
+    await admin();
+    const it = await pageRow(id);
+    if (list.some(d => !d.title.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(d.date))) return { ok: false, message: 'Each sub-entry needs a title and a date.' };
+    let added = 0;
+    for (const [i, d] of list.entries()) {
+      // the address of the PDF is kept after "#manual-", so the same document cannot be added twice
+      const key = /^https?:/i.test(d.url) ? encodeURIComponent(d.url) : `${Date.now().toString(36)}-${i}`;
+      const res = await addManualItem(db, { kind: it.kind as ItemKind, title: d.title.trim(), date: d.date, endDate: '', mainTheme: it.mainTheme, otherThemes: it.otherThemes, type: it.type,
+        location: it.location, locationGroup: it.locationGroup, people: d.authors.trim(), network: it.network, link: `${it.link.replace(/#.*$/, '')}#manual-${key}`, notes: '' });
+      added += res.length;
+    }
+    revalidatePath('/stats', 'layout');
+    return { ok: true, message: `${added} sub-entr${added === 1 ? 'y' : 'ies'} added. The page itself is no longer counted.` };
+  } catch (e) { return fail(e); }
 }

@@ -1,5 +1,6 @@
 // Statistics of the publications and events (rules of the Google Sheet dashboards). Pure functions.
 import { STATS_MAIN_THEMES, STATS_SUB_THEMES, LOCATION_GROUPS, locationGroup } from './scan';
+import { withoutContainers } from './subitems';
 
 export const STATS_FIRST_YEAR = 2022;      // older dates are ignored in every statistic
 export const NETWORK_TOP = 30;
@@ -12,7 +13,7 @@ const EXPERT = ['expert meeting', 'expert meeting - hybrid', 'closed-door', 'exp
 const TRAINING = ['training', 'closed-door workshop'];
 
 /** location: when given, the location group is worked out from it again (so a change of rule applies to the rows already read). */
-export type StatRow = { date: string; type: string; mainTheme: string; network: string; locationGroup: string; location?: string };
+export type StatRow = { date: string; type: string; mainTheme: string; network: string; locationGroup: string; location?: string; link?: string; status?: string };
 export type Count = { name: string; count: number };
 export type PerYear = Record<string, Record<number, number>>;
 export type Stats = {
@@ -50,7 +51,7 @@ const yearOf = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? +d.slice(0, 4) : 
 const half = (d: string) => (+d.slice(5, 7) <= 8 ? 0 : 1);
 
 export function computeStats(kind: 'publications' | 'events', all: StatRow[], translations: { date: string }[] = []): Stats {
-  const rows = all.filter(r => { const y = yearOf(r.date); return y === null || y >= STATS_FIRST_YEAR; });
+  const rows = withoutContainers(all).filter(r => { const y = yearOf(r.date); return y === null || y >= STATS_FIRST_YEAR; });
   const tr = kind === 'publications' ? translations.filter(r => { const y = yearOf(r.date); return y === null || y >= STATS_FIRST_YEAR; }) : [];
   const perYear: Record<number, number> = {}, translationsPerYear: Record<number, number> = {}, monthPerYear: Record<number, number[]> = {};
   const period: Record<number, [number, number]> = {}, translationsPeriod: Record<number, [number, number]> = {};

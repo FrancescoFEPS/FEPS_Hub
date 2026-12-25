@@ -1,4 +1,4 @@
-import { DISCOVERY, SITE_ORIGIN, absolute, anchors, isItemUrl, parsePage, sitemapLocs, uniq, type ItemKind, type ScanResult } from '@feps/core';
+import { DISCOVERY, SITE_ORIGIN, absolute, anchors, isItemUrl, parsePage, parseDocuments, sitemapLocs, uniq, type ItemKind, type ScanResult } from '@feps/core';
 
 // Cloudflare Workers limits the number of requests of one run: every method of discovery stops after MAX_REQUESTS.
 const MAX_REQUESTS = 40;
@@ -69,6 +69,12 @@ export async function scanPage(kind: ItemKind, url: string): Promise<ScanResult>
   const r = parsePage(kind, await res.text(), url);
   if (!r.title) throw new Error('No title found on the page.');
   return r;
+}
+/** The PDFs linked on one page. */
+export async function pageDocuments(url: string) {
+  const res = await fetch(url, { headers: HEADERS, redirect: 'follow' });
+  if (res.status !== 200) throw new Error(`The page answered with code ${res.status}.`);
+  return parseDocuments(await res.text());
 }
 export const todayBrussels = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
 /** 2026-12-23 -> 23 December 2026 */

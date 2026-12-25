@@ -58,7 +58,7 @@ export async function countPending(db: Db, kind: ItemKind) {
 
 // ---- items typed by hand (a page can hold several documents): status 'manual', never touched by a scan
 export type ManualItem = Pick<ScanResult, 'kind' | 'title' | 'date' | 'endDate' | 'mainTheme' | 'otherThemes' | 'type' | 'location' | 'locationGroup' | 'people' | 'network'> & { link: string; notes: string };
-export const addManualItem = (db: Db, r: ManualItem) => db.insert(statsItems).values({ ...r, status: 'manual', scannedAt: new Date() });
+export const addManualItem = (db: Db, r: ManualItem) => db.insert(statsItems).values({ ...r, status: 'manual', scannedAt: new Date() }).onConflictDoNothing().returning({ id: statsItems.id });
 export const listManualItems = (db: Db) => db.select().from(statsItems).where(eq(statsItems.status, 'manual')).orderBy(desc(statsItems.date), desc(statsItems.id));
 export const deleteManualItem = (db: Db, id: number) => db.delete(statsItems).where(and(eq(statsItems.id, id), eq(statsItems.status, 'manual')));
 

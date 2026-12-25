@@ -1,13 +1,13 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { themeInfo } from '@feps/core';
+import { problems, themeInfo } from '@feps/core';
 import { textOn, themeColor } from '@/lib/ui';
 
 export type RelLink = { title: string; url: string };
 export type ItemView = {
   id: number; kind: string; status: string; title: string; subtitle: string; link: string; date: string; endDate: string; mainTheme: string; otherThemes: string;
-  type: string; location: string; locationGroup: string; people: string; network: string; notes: string; relEvents: RelLink[]; relPubs: RelLink[]; error: string;
+  type: string; location: string; locationGroup: string; people: string; network: string; notes: string; relEvents: RelLink[]; relPubs: RelLink[]; error: string; replacedBy: number;
 };
 const PAGE = 100;
 const STATUS_HELP: Record<string, string> = { ok: 'read by the scan', edited: 'read, then corrected by hand', manual: 'typed by hand', upcoming: 'event not over yet (not counted)', old: 'before 2022 (not counted)', pending: 'waiting to be read', error: 'could not be read' };
@@ -32,6 +32,9 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
   const ev = kind === 'event';
   const [q, setQ] = useState(''), [status, setStatus] = useState(''), [year, setYear] = useState(''), [theme, setTheme] = useState('');
   const [type, setType] = useState(''), [loc, setLoc] = useState(''), [notes, setNotes] = useState(false), [page, setPage] = useState(0);
+  const [fix, setFix] = useState(false);
+  const toFix = (r: ItemView) => (r.replacedBy ? [] : problems(r));
+  const fixCount = rows.filter(r => toFix(r).length).length;
   const opts = useMemo(() => ({
     years: [...new Set(rows.map(r => r.date.slice(0, 4)).filter(Boolean))].sort().reverse(),
     themes: [...new Set(rows.map(r => r.mainTheme).filter(Boolean))].sort(),
@@ -42,14 +45,15 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
   const t = q.trim().toLowerCase();
   const shown = useMemo(() => rows.filter(r =>
     (!status || r.status === status) && (!year || (year === 'none' ? !r.date : r.date.startsWith(year))) && (!theme || r.mainTheme === theme)
-    && (!type || r.type === type) && (!loc || r.locationGroup === loc) && (!notes || r.notes) &&
-    (!t || [r.title, r.subtitle, r.link, r.mainTheme, r.otherThemes, r.type, r.location, r.people, r.network, r.notes].join(' ').toLowerCase().includes(t))), [rows, t, status, year, theme, type, loc, notes]);
+    && (!type || r.type === type) && (!loc || r.locationGroup === loc) && (!notes || r.notes) && (!fix || toFix(r).length > 0) &&
+    (!t || [r.title, r.subtitle, r.link, r.mainTheme, r.otherThemes, r.type, r.location, r.people, r.network, r.notes].join(' ').toLowerCase().includes(t))), [rows, t, status, year, theme, type, loc, notes, fix]); // eslint-disable-line react-hooks/exhaustive-deps
   const pages = Math.max(1, Math.ceil(shown.length / PAGE)), cur = Math.min(page, pages - 1);
   const f = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(0); };
   const noun = ev ? 'event' : 'publication';
   return (
     <>
       <div className="toolbar">
+        <button type="button" className={'chip' + (fix ? ' active' : '')} aria-pressed={fix} onClick={() => f(setFix)(!fix)}>⚠ Missing or errors {fixCount}</button>
         <input placeholder="Search (title, theme, author, network, notes…)" value={q} onChange={e => f(setQ)(e.target.value)} style={{ maxWidth: 320 }} />
         <select value={status} onChange={e => f(setStatus)(e.target.value)}><option value="">Every status</option>{opts.statuses.map(s => <option key={s} value={s}>{s}</option>)}</select>
         <select value={year} onChange={e => f(setYear)(e.target.value)}><option value="">Every year</option>{opts.years.map(y => <option key={y}>{y}</option>)}<option value="none">No date</option></select>
@@ -65,13 +69,15 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
           {ev && <th>Related publications</th>}<th>Related events</th><th>Status</th><th>Notes</th></tr></thead>
         <tbody>{shown.slice(cur * PAGE, cur * PAGE + PAGE).map(r => (
           <tr key={r.id}>
-            <td className="strong"><Link href={`/stats/items/${r.id}`} className="editlink">{r.title || r.link}</Link>{r.subtitle && <div className="hint">{r.subtitle}</div>}</td>
+            <td className="strong" style={toFix(r).length ? { borderLeft: '4px solid #e07b00' } : undefined}>{fix && toFix(r).map(p => <div key={p} className="fmsg">⚠ {p}</div>)}<Link href={`/stats/items/${r.id}`} className="editlink">{r.title || r.link}</Link>{r.subtitle && <div className="hint">{r.subtitle}</div>}</td>
             <td>{r.link.startsWith('http') ? <a href={r.link.replace(/#.*$/, '')} target="_blank" rel="noreferrer">{pathOf(r.link)}</a> : ''}</td>
             {ev ? <><td style={{ whiteSpace: 'nowrap' }}>{r.date}</td><td style={{ whiteSpace: 'nowrap' }}>{r.endDate}</td><td>{r.location}</td><td>{r.locationGroup}</td><td>{r.type}</td></> : <td style={{ whiteSpace: 'nowrap' }}>{r.date}</td>}
             <MainCell main={r.mainTheme} /><OtherCell others={r.otherThemes} />{!ev && <td>{r.type}</td>}
             <td style={{ minWidth: 160 }}>{r.people}</td><td style={{ minWidth: 140 }}>{r.network}</td>
             {ev && <Links list={r.relPubs} />}<Links list={r.relEvents} />
-            <td><span className="badge" title={STATUS_HELP[r.status] ?? ''}>{r.status}</span>{r.error && <div className="fmsg">{r.error}</div>}</td><td style={{ minWidth: 160 }}>{r.notes}</td>
+            <td><span className="badge" title={STATUS_HELP[r.status] ?? ''}>{r.status}</span>{r.error && <div className="fmsg">{r.error}</div>}
+              {r.replacedBy > 0 && <div className="hint">not counted: {r.replacedBy} sub-entr{r.replacedBy === 1 ? 'y' : 'ies'} instead</div>}
+              {toFix(r).map(p => <div key={p} className="fmsg">⚠ {p}</div>)}</td><td style={{ minWidth: 160 }}>{r.notes}</td>
           </tr>))}
           {!shown.length && <tr><td colSpan={ev ? 15 : 11} className="hint">No row matches.</td></tr>}</tbody>
       </table></div>

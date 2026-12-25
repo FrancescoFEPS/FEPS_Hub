@@ -9,3 +9,4 @@ export * from './stats';
 export * from './expected';
 export * from './colors';
 export * from './deck';
+export * from './subitems';
