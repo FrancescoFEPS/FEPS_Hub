@@ -11,9 +11,9 @@ export default async function Users() {
   return (
     <>
       <h2>Users and roles</h2>
-      <p className="lead"><b>Member</b>: can propose entries. <b>Editor</b>: validates the modules ticked (decisions, lists, numbers). <b>Admin</b>: everything, including this page. A colleague appears here after the first sign-in.</p>
+      <p className="lead"><b>Member</b>: can propose entries. <b>Editor</b>: validates the modules ticked (decisions, lists, numbers). <b>Admin</b>: everything, including this page. <b>Statistics (view)</b>: lets a member or an editor see the publication, event and expected statistics (no scan, no changes). A colleague appears here after the first sign-in.</p>
       <div className="rows">{users.map(x => <UserRow key={x.id} user={x} meId={u.id} />)}</div>
-      <p className="hint">The modules only apply to the Editor role. A change is active at the colleague's next page load.</p>
+      <p className="hint">The two modules only apply to the Editor role. A change is active at the colleague's next page load.</p>
     </>
   );
 }

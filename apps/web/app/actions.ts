@@ -94,7 +94,7 @@ export async function setOptionActiveForm(f: FormData) {
 
 
 /** Admins give roles here instead of editing Clerk by hand. Returns a result so the page can show what happened. */
-export async function setRolesAction(userId: string, role: string, modules: string[]): Promise<Result> {
+export async function setRolesAction(userId: string, role: string, modules: string[], stats = false): Promise<Result> {
   try {
     const u = await me();
     if (!u.admin) return { ok: false, error: 'Admins only.' };
@@ -102,7 +102,7 @@ export async function setRolesAction(userId: string, role: string, modules: stri
     if (!['member', 'editor', 'admin'].includes(role)) return { ok: false, error: 'Unknown role.' };
     const mods = modules.filter(m => m === 'calendar' || m === 'books');
     if (role === 'editor' && !mods.length) return { ok: false, error: 'Tick at least one module for an Editor.' };
-    await setUserRoles(userId, role as 'member' | 'editor' | 'admin', mods);
+    await setUserRoles(userId, role as 'member' | 'editor' | 'admin', mods, stats === true);
     revalidatePath('/users');
     return { ok: true };
   } catch (e) { return fail(e); }

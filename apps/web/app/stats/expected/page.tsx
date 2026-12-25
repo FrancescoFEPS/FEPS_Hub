@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ExpectedPage() {
   const u = await me();
-  if (!u.admin) notFound();
+  if (!u.stats) notFound();
   const [entries, pubs, events] = await Promise.all([listEntries(db), listCountedItems(db, 'publication'), listCountedItems(db, 'event')]);
   const today = todayBrussels(), year = +today.slice(0, 4);
   return (<><h2>Expected</h2><p className="lead">Publications and events still announced in the Master Calendar until 31 December {year}.</p>

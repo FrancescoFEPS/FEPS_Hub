@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="shell">
               <aside className="side">
                 <div className="brand"><b>FEPS</b><span>Hub</span></div>
-                <NavLinks can={{ calendar: a.admin || a.modules.includes('calendar'), books: a.admin || a.modules.includes('books'), admin: a.admin }} />
+                <NavLinks can={{ calendar: a.admin || a.modules.includes('calendar'), books: a.admin || a.modules.includes('books'), admin: a.admin, stats: a.stats }} />
                 <div className="who"><UserButton /><span>{a.name}</span><ThemeToggle /></div>
                 <div className="spine" aria-hidden>{Object.values(THEME_COLORS).map(c => <i key={c} style={{ background: c }} />)}</div>
               </aside>

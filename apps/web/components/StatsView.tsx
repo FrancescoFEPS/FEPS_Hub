@@ -1,5 +1,5 @@
 import { EVENT_TYPE_NAMES, STATS_FIRST_YEAR, TRANSLATIONS, type Expected, type PerYear, type Stats } from '@feps/core';
-import { EXPECTED_COLOR, LOCATION_COLORS, RED, TRANS_COLOR, TYPE_COLORS, colorFor, textOn, themeColor } from '@/lib/ui';
+import { EXPECTED_COLOR, LOCATION_COLORS, RED, SECOND_HALF_COLOR, TRANS_COLOR, TYPE_COLORS, colorFor, textOn, themeColor } from '@/lib/ui';
 import { ColumnChart, PieChart, type Series, type Slice } from './Charts';
 import { H, Table } from './StatsTable';
 import { PeriodPies } from './PeriodPies';
@@ -73,8 +73,8 @@ export function StatsView({ s, expected }: { s: Stats; expected: Expected }) {
   const tot = s.dated + s.translations;
   if (!s.total && !s.translations && !hasExp) return <p className="hint">Nothing to show yet: scan the site first (Scan tab).</p>;
 
-  const colsPeriod = ys.flatMap(y => [`${y}\nJan–Aug`, `${y}\nSep–Dec`, ...(!ev && trY(y) ? [`${y}\nTranslations`] : [])]);
-  const pv = (f: (y: number, k: 'a' | 'b' | 't') => number) => ys.flatMap(y => [f(y, 'a'), f(y, 'b'), ...(!ev && trY(y) ? [f(y, 't')] : [])]);
+  const colsPeriod = ys.flatMap(y => [`${y}\nJan–Aug`, `${y}\nSep–Dec`]);
+  const pv = (f: (y: number, k: 'a' | 'b') => number) => ys.flatMap(y => [f(y, 'a'), f(y, 'b')]);
 
   const typeNames = ev ? EVENT_TYPE_NAMES : [...s.types.filter(c => c.name !== TRANSLATIONS).map(c => c.name), ...expected.byType.map(c => c.name).filter(n => !s.types.some(c => c.name === n)), ...(s.noType ? ['(no type)'] : [])];
   const published: Record<string, number> = Object.fromEntries((ev ? s.eventTypes : s.types).map(c => [c.name, c.count])); if (!ev && s.noType) published['(no type)'] = s.noType;
@@ -104,11 +104,11 @@ export function StatsView({ s, expected }: { s: Stats; expected: Expected }) {
           ...(ev && !hasExp ? [] : [['Total (original only)', s.dated, ...(ev ? [] : ['']), ...(hasExp ? [''] : []), s.dated]])]} />
 
       <H>{noun} by period of the year</H>
-      <p className="hint">The current year is incomplete: its September–December figure only counts what is already {ev ? 'held' : 'published'}{hasExp ? ', and the grey part is what the Master Calendar still announces' : ''}.{!ev && ' Translations are not split by period: one orange column per year.'}</p>
+      <p className="hint">The current year is incomplete: its September–December figure only counts what is already {ev ? 'held' : 'published'}{hasExp ? ', and the grey part is what the Master Calendar still announces' : ''}.{!ev && ' Translations are not in this chart.'}</p>
       <ColumnChart categories={colsPeriod} yTitle={noun} series={[
-        { name: done, color: RED, values: pv((y, k) => (k === 'a' ? s.period[y]?.[0] ?? 0 : k === 'b' ? s.period[y]?.[1] ?? 0 : 0)) },
-        ...(ev ? [] : [{ name: 'Translations', color: TRANS_COLOR, values: pv((y, k) => (k === 't' ? trY(y) : 0)) }]),
-        ...(hasExp ? [{ name: 'Expected (until 31 Dec)', color: EXPECTED_COLOR, values: pv((y, k) => (y === ey ? (k === 'a' ? expected.period[0] : k === 'b' ? expected.period[1] : 0) : 0)) }] : [])]} />
+        { name: 'January–August', color: RED, values: pv((y, k) => (k === 'a' ? s.period[y]?.[0] ?? 0 : 0)) },
+        { name: 'September–December', color: SECOND_HALF_COLOR, values: pv((y, k) => (k === 'b' ? s.period[y]?.[1] ?? 0 : 0)) },
+        ...(hasExp ? [{ name: 'Expected (until 31 Dec)', color: EXPECTED_COLOR, values: pv((y, k) => (y === ey ? (k === 'a' ? expected.period[0] : expected.period[1]) : 0)) }] : [])]} />
       <Table head={['Year', 'January–August', 'September–December', ...(ev ? [] : ['Translations']), ...(hasExp ? ['Expected Jan–Aug', 'Expected Sep–Dec'] : []), 'Total']}
         headColors={periodHead}
         rows={ys.map(y => { const p = s.period[y] ?? [0, 0], e: [number, number] = hasExp && y === ey ? expected.period : [0, 0];

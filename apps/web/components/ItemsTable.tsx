@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { problems, themeInfo } from '@feps/core';
+import { isSubItem, problems, themeInfo } from '@feps/core';
 import { textOn, themeColor } from '@/lib/ui';
 
 export type RelLink = { title: string; url: string };
@@ -72,7 +72,7 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
           {ev && <th>Related publications</th>}<th>Related events</th><th>Status</th><th>Notes</th></tr></thead>
         <tbody>{shown.slice(cur * PAGE, cur * PAGE + PAGE).map(r => (
           <tr key={r.id}>
-            <td className="strong" style={toFix(r).length ? { borderLeft: '4px solid #e07b00' } : undefined}>{fix && toFix(r).map(p => <div key={p} className="fmsg">⚠ {p}</div>)}<Link href={`/stats/items/${r.id}`} className="editlink">{r.title || r.link}</Link>{r.subtitle && <div className="hint">{r.subtitle}</div>}</td>
+            <td className="strong" style={toFix(r).length ? { borderLeft: '4px solid #e07b00' } : undefined}>{fix && toFix(r).map(p => <div key={p} className="fmsg">⚠ {p}</div>)}<Link href={`/stats/items/${r.id}`} className="editlink">{r.title || r.link}</Link>{isSubItem(r) && <div><span className="badge">↳ Sub-{noun}</span></div>}{r.subtitle && <div className="hint">{r.subtitle}</div>}</td>
             <td>{r.link.startsWith('http') ? <a href={r.link.replace(/#.*$/, '')} target="_blank" rel="noreferrer">{pathOf(r.link)}</a> : ''}</td>
             {ev ? <><td style={{ whiteSpace: 'nowrap' }}>{r.date}</td><td style={{ whiteSpace: 'nowrap' }}>{r.endDate}</td><td>{r.location}</td><td>{r.locationGroup}</td><td>{r.type}</td></> : <td style={{ whiteSpace: 'nowrap' }}>{r.date}</td>}
             <MainCell main={r.mainTheme} /><OtherCell others={r.otherThemes} />{!ev && <td>{r.type}</td>}

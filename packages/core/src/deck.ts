@@ -1,6 +1,6 @@
 // The PowerPoint of the statistics: the content of the deck (same figures as the pages) and its layout in slides. Pure functions.
 import { MONTH_ABBR, THEME_COLORS } from './config';
-import { EXPECTED_COLOR, LOCATION_COLORS, MONTH_COLORS, QUARTER_COLORS, RED, TRANS_COLOR, TYPE_COLORS, colorFor, tint } from './colors';
+import { EXPECTED_COLOR, LOCATION_COLORS, MONTH_COLORS, QUARTER_COLORS, RED, SECOND_HALF_COLOR, TRANS_COLOR, TYPE_COLORS, colorFor, tint } from './colors';
 import type { Expected } from './expected';
 import { STATS_MAIN_THEMES } from './scan';
 import { EVENT_TYPE_NAMES, NOT_DETERMINED, STATS_FIRST_YEAR, TRANSLATIONS, type PerYear, type Stats } from './stats';
@@ -85,12 +85,12 @@ export function buildDeck(s: Stats, expected: Expected, date: string, nowYear: n
   const yh: Record<number, string> = {}; if (!ev) yh[2] = TRANS_COLOR; if (hasExp) yh[ev ? 2 : 3] = EXPECTED_COLOR;
   evo.push({ kind: 'table', title: `${noun} per year`, table: { head: ['Year', done, ...(ev ? [] : ['Translations']), ...(hasExp ? ['Expected'] : []), 'Total'], headColors: yh,
     rows: [...ys.map(y => [String(y), s.perYear[y] ?? 0, ...(ev ? [] : [trY(y)]), ...(hasExp ? [exp(y) || ''] : []), yearTotal(y)]), ['Total', s.dated, ...(ev ? [] : [s.translations]), ...(hasExp ? [expected.total] : []), tot + expected.total]] } });
-  const cols = ys.flatMap(y => [`${y} Jan–Aug`, `${y} Sep–Dec`, ...(!ev && trY(y) ? [`${y} Translations`] : [])]);
-  const pv = (f: (y: number, k: 'a' | 'b' | 't') => number) => ys.flatMap(y => [f(y, 'a'), f(y, 'b'), ...(!ev && trY(y) ? [f(y, 't')] : [])]);
+  const cols = ys.flatMap(y => [`${y} Jan–Aug`, `${y} Sep–Dec`]);
+  const pv = (f: (y: number, k: 'a' | 'b') => number) => ys.flatMap(y => [f(y, 'a'), f(y, 'b')]);
   evo.push({ kind: 'chart', title: `${noun} by period of the year`, chart: { type: 'column', categories: cols, series: [
-    { name: done, color: RED, values: pv((y, k) => (k === 'a' ? s.period[y]?.[0] ?? 0 : k === 'b' ? s.period[y]?.[1] ?? 0 : 0)) },
-    ...(ev ? [] : [{ name: 'Translations', color: TRANS_COLOR, values: pv((y, k) => (k === 't' ? trY(y) : 0)) }]),
-    ...(hasExp ? [{ name: 'Expected (until 31 Dec)', color: EXPECTED_COLOR, values: pv((y, k) => (y === ey ? (k === 'a' ? expected.period[0] : k === 'b' ? expected.period[1] : 0) : 0)) }] : [])] } });
+    { name: 'January–August', color: RED, values: pv((y, k) => (k === 'a' ? s.period[y]?.[0] ?? 0 : 0)) },
+    { name: 'September–December', color: SECOND_HALF_COLOR, values: pv((y, k) => (k === 'b' ? s.period[y]?.[1] ?? 0 : 0)) },
+    ...(hasExp ? [{ name: 'Expected (until 31 Dec)', color: EXPECTED_COLOR, values: pv((y, k) => (y === ey ? (k === 'a' ? expected.period[0] : expected.period[1]) : 0)) }] : [])] } });
   const ph: Record<number, string> = {}; if (!ev) ph[3] = TRANS_COLOR; if (hasExp) { ph[ev ? 3 : 4] = EXPECTED_COLOR; ph[ev ? 4 : 5] = EXPECTED_COLOR; }
   evo.push({ kind: 'table', title: `${noun} by period of the year`, table: { head: ['Year', 'January–August', 'September–December', ...(ev ? [] : ['Translations']), ...(hasExp ? ['Expected Jan–Aug', 'Expected Sep–Dec'] : []), 'Total'], headColors: ph,
     rows: ys.map(y => { const p = s.period[y] ?? [0, 0], e: [number, number] = hasExp && y === ey ? expected.period : [0, 0];

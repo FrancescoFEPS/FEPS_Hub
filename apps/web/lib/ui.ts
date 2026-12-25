@@ -5,4 +5,4 @@ export const themeColor = (t: string) => THEME_COLORS[t] ?? '#6b7280';
 export { PODCAST_COLOR };
 export const rgba = (hex: string, a: number) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 
-export { EXPECTED_COLOR, LOCATION_COLORS, MONTH_COLORS, QUARTER_COLORS, RED, TRANS_COLOR, TYPE_COLORS, colorFor } from '@feps/core';
+export { EXPECTED_COLOR, LOCATION_COLORS, MONTH_COLORS, QUARTER_COLORS, RED, SECOND_HALF_COLOR, TRANS_COLOR, TYPE_COLORS, colorFor } from '@feps/core';

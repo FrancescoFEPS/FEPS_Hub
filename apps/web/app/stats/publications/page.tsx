@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PublicationStats() {
   const u = await me();
-  if (!u.admin) notFound();
+  if (!u.stats) notFound();
   const [rows, trans, entries] = await Promise.all([listCountedItems(db, 'publication'), listTranslations(db), listEntries(db)]);
   const today = todayBrussels(), expected = computeExpected('publications', entries, today, +today.slice(0, 4), rows.map(r => r.title));
   const stats = computeStats('publications', rows, trans), deck = buildDeck(stats, expected, longDate(today), +today.slice(0, 4));

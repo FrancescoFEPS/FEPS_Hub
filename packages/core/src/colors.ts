@@ -1,6 +1,7 @@
 // Colours of the statistics (pages and PowerPoint export)
 export const RED = '#ba0909';            // same red as the menu: default colour of a chart
 export const TRANS_COLOR = '#e07b00';    // translations
+export const SECOND_HALF_COLOR = '#26477e'; // September–December (January–August is red)
 export const EXPECTED_COLOR = '#9fb3bd'; // expected
 export const TYPE_COLORS: Record<string, string> = {
   'Policy Study': '#ea4336', 'Book': '#fbbc04', 'Other Publication': '#34a853', 'Policy Brief': '#4285f4',

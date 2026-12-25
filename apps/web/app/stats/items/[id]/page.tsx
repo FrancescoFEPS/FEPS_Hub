@@ -23,11 +23,13 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   const holdsDocs = it.kind === 'publication' && it.status !== 'manual' && it.link.startsWith('http');
   const pdfOf = (link: string) => { try { const p = decodeURIComponent(link.split('#manual-')[1] ?? ''); return /^https?:/i.test(p) ? p : ''; } catch { return ''; } };
   const subs = all.filter(r => r.kind === it.kind && isSubItem(r) && pageKey(r.link) === pageKey(it.link)).map(r => ({ id: r.id, title: r.title, date: r.date, people: r.people, pdf: pdfOf(r.link) }));
+  const parent = isSubItem(it) ? all.find(r => r.kind === it.kind && r.status !== 'manual' && pageKey(r.link) === pageKey(it.link)) : undefined;
   const related = [['Related events', cards(it.relatedEvents)], ['Related publications', cards(it.relatedPublications)]] as const;
   return (
     <>
       <p><Link href={`/stats/items/${it.kind === 'event' ? 'events' : 'publications'}`} className="editlink">← {it.kind === 'event' ? 'Event' : 'Publication'} scans</Link></p>
       <h2>{it.title || it.link}</h2>
+      {isSubItem(it) && <p><span className="badge">↳ Sub-{it.kind}</span>{parent && <> of <Link href={`/stats/items/${parent.id}`} className="editlink">{parent.title || parent.link}</Link></>}</p>}
       <div className="card">
         <div className="meta">{it.kind} · status <b>{it.status}</b>{it.scannedAt ? ` · read ${stamp(it.scannedAt)}` : ''}{it.link.startsWith('http') && <> · <a href={it.link.replace(/#.*$/, '')} target="_blank" rel="noreferrer">open the page</a></>}</div>
         {it.error && <div className="fmsg">{it.error}</div>}

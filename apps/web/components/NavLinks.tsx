@@ -10,7 +10,7 @@ const STATS_VIEWS: Item[] = [['/stats/publications', 'Publications'], ['/stats/e
 const STATS_SCANS: Item[] = [['/stats/scan', 'Scan'], ['/stats/items/publications', 'Publication scans'], ['/stats/items/events', 'Event scans'], ['/stats/manual', 'Manual entries']];
 const BOOKS_EDITOR: Item[] = [['/books/approvals', 'Approvals'], ['/books/history', 'History'], ['/books/numbers', 'ISBN / KBR numbers'], ['/books/lists', 'Lists'], ['/books/cancelled', 'Cancelled']];
 
-export function NavLinks({ can }: { can: { calendar: boolean; books: boolean; admin: boolean } }) {
+export function NavLinks({ can }: { can: { calendar: boolean; books: boolean; admin: boolean; stats: boolean } }) {
   const path = usePathname();
   const inBooks = path.startsWith('/books'), inAdmin = path.startsWith('/users'), inStats = path.startsWith('/stats');
   const on = ([h]: Item) => (h === '/' || h === '/books' ? path === h : path.startsWith(h));
@@ -21,10 +21,10 @@ export function NavLinks({ can }: { can: { calendar: boolean; books: boolean; ad
       <div className="switch" role="tablist" aria-label="Tool">
         <Link href="/" className={!inBooks && !inAdmin && !inStats ? 'on' : ''}>Master Calendar</Link>
         <Link href="/books" className={inBooks ? 'on' : ''}>Publications</Link>
-        {can.admin && <Link href="/stats/publications" className={inStats ? 'on' : ''}>Statistics</Link>}
+        {can.stats && <Link href="/stats/publications" className={inStats ? 'on' : ''}>Statistics</Link>}
       </div>
       <nav>
-        {inStats && <><span className="navgroup">Statistics</span>{STATS_VIEWS.map(link)}<span className="navgroup">Scans</span>{STATS_SCANS.map(link)}</>}
+        {inStats && <><span className="navgroup">Statistics</span>{STATS_VIEWS.slice(0, can.admin ? undefined : 3).map(link)}{can.admin && <><span className="navgroup">Scans</span>{STATS_SCANS.map(link)}</>}</>}
         {main.map(link)}
         {ok && <><span className="navgroup">Validators</span>{editor.map(link)}</>}
         {can.admin && <>{!inAdmin && <span className="navgroup">Admin</span>}{link(['/users', 'Users and roles'])}</>}
