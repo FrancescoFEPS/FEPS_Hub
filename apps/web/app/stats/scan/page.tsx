@@ -17,7 +17,7 @@ export default async function StatsScan() {
   return (
     <>
       <h2>Statistics: scan of the website</h2>
-      <p className="lead">The publications and past events of feps-europe.eu are read <b>automatically</b> whenever you open this section (new pages are looked for once a day). The buttons below are only needed to force an update or to read one address. Upcoming events are left out until they are over. Only admins see this section.</p>
+      <p className="lead">The publications and past events of feps-europe.eu are read <b>automatically once a day</b>, early in the morning. The buttons below are only needed to force an update, to catch up with many waiting pages or to read one address. Upcoming events are left out until they are over. Only admins see this section.</p>
       <ScanPanel counts={counts} replaced={{ publication: replaced('publication'), event: replaced('event') }} />
       {errors.length > 0 && <><h3>Pages in error ({errors.length})</h3><div className="rows">{errors.map(r => <div key={r.id} className="rowline"><a href={r.link} target="_blank" rel="noreferrer">{r.link}</a><span className="fmsg">{r.error}</span></div>)}</div></>}
       <h3>Last pages read</h3>
