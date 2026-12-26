@@ -19,10 +19,10 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   const it = Number.isInteger(id) ? await getStatsItem(db, id) : null;
   if (!it) notFound();
   const all = await listAllItems(db);
-  const types = [...new Set(all.filter(r => r.kind === it.kind).map(r => r.type).filter(Boolean))].sort();
+  const types = [...new Set([...(it.kind === 'publication' ? ['Book', 'Policy Brief', 'Policy Study', 'Other Publication'] : []), ...all.filter(r => r.kind === it.kind).map(r => r.type).filter(Boolean)])].sort();
   const holdsDocs = it.kind === 'publication' && it.status !== 'manual' && it.link.startsWith('http');
   const pdfOf = (link: string) => { try { const p = decodeURIComponent(link.split('#manual-')[1] ?? ''); return /^https?:/i.test(p) ? p : ''; } catch { return ''; } };
-  const subs = all.filter(r => r.kind === it.kind && isSubItem(r) && pageKey(r.link) === pageKey(it.link)).map(r => ({ id: r.id, title: r.title, date: r.date, people: r.people, pdf: pdfOf(r.link) }));
+  const subs = all.filter(r => r.kind === it.kind && isSubItem(r) && pageKey(r.link) === pageKey(it.link)).map(r => ({ id: r.id, title: r.title, date: r.date, people: r.people, pdf: pdfOf(r.link), type: r.type }));
   const parent = isSubItem(it) ? all.find(r => r.kind === it.kind && r.status !== 'manual' && pageKey(r.link) === pageKey(it.link)) : undefined;
   const related = [['Related events', cards(it.relatedEvents)], ['Related publications', cards(it.relatedPublications)]] as const;
   return (
@@ -38,7 +38,7 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
       </div>
       <ItemEditForm key={`${it.id}-${it.scannedAt?.getTime() ?? 0}-${it.status}`} types={types}
         item={{ id: it.id, kind: it.kind, status: it.status, title: it.title, subtitle: it.subtitle, date: it.date, endDate: it.endDate, mainTheme: it.mainTheme, otherThemes: it.otherThemes, type: it.type, location: it.location, locationGroup: it.locationGroup, people: it.people, network: it.network, notes: it.notes }} />
-      {holdsDocs && <SubItems id={it.id} date={it.date} subs={subs} />}
+      {holdsDocs && <SubItems id={it.id} date={it.date} subs={subs} types={types} pageType={it.type} />}
     </>
   );
 }

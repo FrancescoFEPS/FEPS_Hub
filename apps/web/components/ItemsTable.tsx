@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { isSubItem, problems, themeInfo } from '@feps/core';
 import { textOn, themeColor } from '@/lib/ui';
+import { TypeSelect } from './TypeSelect';
 
 export type RelLink = { title: string; url: string };
 export type ItemView = {
@@ -33,6 +34,7 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
   const [q, setQ] = useState(''), [status, setStatus] = useState(''), [year, setYear] = useState(''), [theme, setTheme] = useState('');
   const [type, setType] = useState(''), [loc, setLoc] = useState(''), [notes, setNotes] = useState(false), [page, setPage] = useState(0);
   const [fix, setFix] = useState(false);
+  const [sb, setSb] = useState('');
   const toFix = (r: ItemView) => (r.replacedBy ? [] : problems(r));
   const fixCount = rows.filter(r => toFix(r).length).length;
   // events that are not over are not counted: they only show when the status "upcoming" is chosen
@@ -48,8 +50,8 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
   const t = q.trim().toLowerCase();
   const shown = useMemo(() => (status === 'upcoming' ? rows : listed).filter(r =>
     (!status || r.status === status) && (!year || (year === 'none' ? !r.date : r.date.startsWith(year))) && (!theme || r.mainTheme === theme)
-    && (!type || r.type === type) && (!loc || r.locationGroup === loc) && (!notes || r.notes) && (!fix || toFix(r).length > 0) &&
-    (!t || [r.title, r.subtitle, r.link, r.mainTheme, r.otherThemes, r.type, r.location, r.people, r.network, r.notes].join(' ').toLowerCase().includes(t))), [rows, t, status, year, theme, type, loc, notes, fix]); // eslint-disable-line react-hooks/exhaustive-deps
+    && (!type || r.type === type) && (!loc || r.locationGroup === loc) && (!notes || r.notes) && (!fix || toFix(r).length > 0) && (!sb || (sb === 'only' ? isSubItem(r) : sb === 'none' ? !isSubItem(r) : r.replacedBy > 0)) &&
+    (!t || [r.title, r.subtitle, r.link, r.mainTheme, r.otherThemes, r.type, r.location, r.people, r.network, r.notes].join(' ').toLowerCase().includes(t))), [rows, t, status, year, theme, type, loc, notes, fix, sb]); // eslint-disable-line react-hooks/exhaustive-deps
   const pages = Math.max(1, Math.ceil(shown.length / PAGE)), cur = Math.min(page, pages - 1);
   const f = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(0); };
   const noun = ev ? 'event' : 'publication';
@@ -62,6 +64,7 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
         <select value={year} onChange={e => f(setYear)(e.target.value)}><option value="">Every year</option>{opts.years.map(y => <option key={y}>{y}</option>)}<option value="none">No date</option></select>
         <select value={theme} onChange={e => f(setTheme)(e.target.value)}><option value="">Every main theme</option>{opts.themes.map(x => <option key={x}>{x}</option>)}</select>
         <select value={type} onChange={e => f(setType)(e.target.value)}><option value="">Every type</option>{opts.types.map(x => <option key={x}>{x}</option>)}</select>
+        {!ev && <select value={sb} onChange={e => f(setSb)(e.target.value)} aria-label="Sub-publications"><option value="">With sub-publications</option><option value="only">Only sub-publications</option><option value="none">Without sub-publications</option><option value="parents">Pages holding sub-publications</option></select>}
         {ev && <select value={loc} onChange={e => f(setLoc)(e.target.value)}><option value="">Every location group</option>{opts.locs.map(x => <option key={x}>{x}</option>)}</select>}
         <label className="inline"><input type="checkbox" checked={notes} onChange={e => f(setNotes)(e.target.checked)} /> With notes</label>
       </div>
@@ -75,7 +78,7 @@ export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publicatio
             <td className="strong" style={toFix(r).length ? { borderLeft: '4px solid #e07b00' } : undefined}>{fix && toFix(r).map(p => <div key={p} className="fmsg">⚠ {p}</div>)}<Link href={`/stats/items/${r.id}`} className="editlink">{r.title || r.link}</Link>{isSubItem(r) && <div><span className="badge">↳ Sub-{noun}</span></div>}{r.subtitle && <div className="hint">{r.subtitle}</div>}</td>
             <td>{r.link.startsWith('http') ? <a href={r.link.replace(/#.*$/, '')} target="_blank" rel="noreferrer">{pathOf(r.link)}</a> : ''}</td>
             {ev ? <><td style={{ whiteSpace: 'nowrap' }}>{r.date}</td><td style={{ whiteSpace: 'nowrap' }}>{r.endDate}</td><td>{r.location}</td><td>{r.locationGroup}</td><td>{r.type}</td></> : <td style={{ whiteSpace: 'nowrap' }}>{r.date}</td>}
-            <MainCell main={r.mainTheme} /><OtherCell others={r.otherThemes} />{!ev && <td>{r.type}</td>}
+            <MainCell main={r.mainTheme} /><OtherCell others={r.otherThemes} />{!ev && <td>{isSubItem(r) ? <TypeSelect key={`${r.id}-${r.type}`} id={r.id} value={r.type} types={[...new Set(['Book', 'Policy Brief', 'Policy Study', 'Other Publication', ...opts.types])].sort()} /> : r.type}</td>}
             <td style={{ minWidth: 160 }}>{r.people}</td><td style={{ minWidth: 140 }}>{r.network}</td>
             {ev && <Links list={r.relPubs} />}<Links list={r.relEvents} />
             <td><span className="badge" title={STATUS_HELP[r.status] ?? ''}>{r.status}</span>{r.error && <div className="fmsg">{r.error}</div>}
