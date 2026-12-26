@@ -24,6 +24,10 @@ export const STATS_SUB_THEMES: Record<string, string[]> = {
   'Democracy': ['Democratic Resilience', 'Youth Participation'],
   'Social Democracy': ['Next Left series', 'Case studies', 'Elections', 'Ideological debate'],
 };
+/** Sub-themes added in Lists are recognised too (the default ones stay: old pages still carry them). */
+export function addStatsSubThemes(map: Record<string, string[]>) {
+  for (const [t, subs] of Object.entries(map)) if (STATS_SUB_THEMES[t]) for (const s of subs) if (!STATS_SUB_THEMES[t].includes(s)) STATS_SUB_THEMES[t].push(s);
+}
 const COLOR_TO_THEME: Record<string, string> = Object.fromEntries(STATS_MAIN_THEMES.map(t => [THEME_COLORS[t].toLowerCase(), t]));
 
 // ---- HTML helpers (regex based)

@@ -16,7 +16,8 @@ function monthChoices(extra: string[]) {
 const FIELD_OF: Record<string, string> = { exact: 'date', exactEnd: 'date', month: 'date', monthEnd: 'date', year: 'date' };
 
 type Group = { name: string; members: string[] };
-export function EntryForm({ people, hints, initials, groups, portfolios, partners, pubTypes, eventTypes, initial, entryId }: {
+export function EntryForm({ people, hints, initials, groups, portfolios, partners, pubTypes, eventTypes, initial, entryId, subthemes }: {
+  subthemes: Record<string, string[]>;
   people: string[]; hints: Record<string, string>; initials: Record<string, string>; groups: Group[]; portfolios: (Group & { color?: string })[]; partners: string[];
   pubTypes: string[]; eventTypes: string[]; initial?: EntryFields; entryId?: number;
 }) {
@@ -113,7 +114,7 @@ export function EntryForm({ people, hints, initials, groups, portfolios, partner
         {!themesShown.length && <div className="hint">Choose a main theme to see its subthemes.</div>}
         {themesShown.map(t => (
           <fieldset key={t} className="subs"><legend style={{ background: themeColor(t), color: textOn(themeColor(t)) }}>{t}</legend>
-            <div className="opts">{THEMES[t].map(s => { const v = `${t} › ${s}`; return (
+            <div className="opts">{[...new Set([...(subthemes[t] ?? []), ...subs.filter(x => x.startsWith(t + ' › ')).map(x => x.slice(t.length + 3))])].map(s => { const v = `${t} › ${s}`; return (
               <label key={v}><input type="checkbox" checked={subs.includes(v)} onChange={() => set('subthemes', toggle(subs, v).join(', '))} /> {s}</label>); })}</div></fieldset>))}</div>
 
       <h3>Who</h3>

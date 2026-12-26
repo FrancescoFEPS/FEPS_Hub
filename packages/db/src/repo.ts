@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, like, sql } from 'drizzle-orm';
 import {
-  BOOK_DEFAULTS, EVENT_TYPES, LEGACY_PUBLICATION_TYPES, PUBLICATION_TYPES, EDIT_KEYS, FIELD_LABELS, applyChanges, normalizeEntry, pickFields, sameValue, snapshot, toStr, validateEntry,
+  BOOK_DEFAULTS, THEMES, EVENT_TYPES, LEGACY_PUBLICATION_TYPES, PUBLICATION_TYPES, EDIT_KEYS, FIELD_LABELS, applyChanges, normalizeEntry, pickFields, sameValue, snapshot, toStr, validateEntry,
   type Change, type EntryFields, type NewRequest,
 } from '@feps/core';
 import type { Db } from './client';
@@ -52,12 +52,13 @@ export async function setHighlight(db: Db, id: number, on: boolean, by: string) 
   await db.insert(history).values({ who: by, entryId: id, entryTitle: old.title, action: 'Edited', field: 'Highlight', oldValue: old.highlight ? 'Yes' : '(empty)', newValue: on ? 'Yes' : '(empty)' });
 }
 
-export type OptionKind = 'publication_type' | 'event_type' | 'team' | 'partner' | 'book_type' | 'book_publisher' | 'book_printed' | 'stats_language';
+export type OptionKind = 'publication_type' | 'event_type' | 'team' | 'partner' | 'book_type' | 'book_publisher' | 'book_printed' | 'stats_language' | 'subtheme';
 const DEFAULT_OPTIONS: Record<OptionKind, { value: string; active: boolean }[]> = {
   publication_type: [...PUBLICATION_TYPES.map(value => ({ value, active: true })), ...LEGACY_PUBLICATION_TYPES.map(value => ({ value, active: false }))],
   event_type: EVENT_TYPES.map(value => ({ value, active: true })),
   team: ['Comms', 'Events'].map(value => ({ value, active: true })),
-  partner: [], // filled by the comms team in Lists
+  partner: [], // filled by Lists, and by approved entries
+  subtheme: Object.entries(THEMES).flatMap(([t, subs]) => subs.map(s => ({ value: `${t} › ${s}`, active: true }))),
   book_type: BOOK_DEFAULTS.types.map(value => ({ value, active: true })),
   book_publisher: BOOK_DEFAULTS.publishers.map(value => ({ value, active: true })),
   book_printed: BOOK_DEFAULTS.printed.map(value => ({ value, active: true })),
@@ -122,6 +123,17 @@ export async function renameOption(db: Db, id: number, value: string) {
 export const deleteOption = (db: Db, id: number) => db.delete(options).where(eq(options.id, id));
 export const setOptionActive = (db: Db, id: number, active: boolean) => db.update(options).set({ active }).where(eq(options.id, id));
 
+/** Sub-themes of each portfolio, as edited in Lists. */
+export async function subthemeMap(db: Db): Promise<Record<string, string[]>> {
+  const rows = (await listOptions(db)).filter(r => r.kind === 'subtheme' && r.active);
+  return Object.fromEntries(Object.keys(THEMES).map(t => [t, rows.filter(r => r.value.startsWith(t + ' › ')).map(r => r.value.slice(t.length + 3))]));
+}
+/** A partner typed for the first time joins the list once the entry is approved. */
+async function keepPartners(db: Db, partners: string) {
+  const known = new Set((await listOptions(db)).filter(r => r.kind === 'partner').map(r => r.value.toLowerCase()));
+  for (const p of partners.split(', ').map(x => x.trim()).filter(Boolean)) if (!known.has(p.toLowerCase())) { known.add(p.toLowerCase()); await addOption(db, 'partner', p); }
+}
+
 const cut = (s: string) => (s.length > 2000 ? s.slice(0, 2000) + '…' : s);
 
 /** Applies an approved request to the calendar. Returns a short result text, or throws. */
@@ -134,6 +146,7 @@ async function applyRequest(db: Db, r: RequestRow, by: string, highlight: boolea
     const [row] = await db.insert(entries).values({ ...n, highlight, createdBy: r.requestedBy ?? '' }).returning({ id: entries.id });
     await db.insert(history).values({ who, entryId: row.id, entryTitle: n.title, action: 'Created' });
     if (highlight) await db.insert(history).values({ who, entryId: row.id, entryTitle: n.title, action: 'Edited', field: 'Highlight', oldValue: '(empty)', newValue: 'Yes' });
+    await keepPartners(db, n.partners);
     return 'Entry added to the calendar.' + (highlight ? ' ⭐ Highlighted.' : '');
   }
   if (r.entryId == null) throw new Error('This request has no entry.');
@@ -165,6 +178,7 @@ async function applyRequest(db: Db, r: RequestRow, by: string, highlight: boolea
     if (star) rows.push({ who, entryId: old.id, entryTitle: merged.title, action: 'Edited', field: 'Highlight', oldValue: '(empty)', newValue: 'Yes' });
     await db.insert(history).values(rows);
   }
+  if (eff.some(c => c.k === 'partners')) await keepPartners(db, merged.partners);
   return (eff.length ? `Applied (${eff.length} field${eff.length > 1 ? 's' : ''}).` : star ? 'Gold star added.' : 'Nothing to apply (already up to date).') +
     (stale.length ? ` Note: these fields had changed since the request and were overwritten: ${stale.join(', ')}.` : '');
 }

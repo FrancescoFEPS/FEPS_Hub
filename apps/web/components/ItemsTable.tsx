@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { isSubItem, problems, themeInfo } from '@feps/core';
+import { addStatsSubThemes, isSubItem, problems, themeInfo } from '@feps/core';
 import { textOn, themeColor } from '@/lib/ui';
 import { TypeSelect } from './TypeSelect';
 
@@ -29,7 +29,8 @@ function OtherCell({ others }: { others: string }) {
 const Links = ({ list }: { list: RelLink[] }) => <td style={{ minWidth: 200 }}>{list.map((l, i) => <div key={i}><a href={l.url} target="_blank" rel="noreferrer">{l.title || pathOf(l.url)}</a></div>)}</td>;
 
 /** Every page of one kind read by the scan (and the entries typed by hand): search, filters, and a link to correct each one. */
-export function ItemsTable({ rows, kind }: { rows: ItemView[]; kind: 'publication' | 'event' }) {
+export function ItemsTable({ rows, kind, subthemes }: { rows: ItemView[]; kind: 'publication' | 'event'; subthemes: Record<string, string[]> }) {
+  addStatsSubThemes(subthemes);
   const ev = kind === 'event';
   const [q, setQ] = useState(''), [status, setStatus] = useState(''), [year, setYear] = useState(''), [theme, setTheme] = useState('');
   const [type, setType] = useState(''), [loc, setLoc] = useState(''), [notes, setNotes] = useState(false), [page, setPage] = useState(0);

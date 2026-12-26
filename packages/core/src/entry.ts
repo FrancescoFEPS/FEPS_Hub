@@ -35,7 +35,9 @@ export function normalizeEntry(e: Record<string, unknown>): EntryFields {
   const others = list(e.otherThemes).filter(x => x !== main && THEMES[x]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const themeSet = [main, ...others];
   const allSubs = order.flatMap(th => THEMES[th].map(sb => th + ' › ' + sb));
-  const subs = list(e.subthemes).filter(sv => main && themeSet.includes(sv.split(' › ')[0])).sort((a, b) => allSubs.indexOf(a) - allSubs.indexOf(b));
+  // theme first, then the usual order; sub-themes added in Lists come after those of their theme
+  const rank = (sv: string) => order.indexOf(sv.split(' › ')[0]) * 1000 + (allSubs.indexOf(sv) < 0 ? 999 : allSubs.indexOf(sv));
+  const subs = list(e.subthemes).filter(sv => main && themeSet.includes(sv.split(' › ')[0])).sort((a, b) => rank(a) - rank(b));
   const type = t(e.type), exact = t(e.exact), month = t(e.month);
   return {
     title: t(e.title), type, subtype: type === 'Other' || type === 'Podcast' ? '' : t(e.subtype),

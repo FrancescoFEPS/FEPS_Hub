@@ -16,7 +16,7 @@ export default async function EditEntry({ params }: { params: Promise<{ id: stri
   const id = Number((await params).id);
   const e = Number.isInteger(id) ? await getEntry(db, id) : null;
   if (!e) notFound();
-  const [{ people, hints, initials, groups, portfolios, partners, types }, hist, pend] = await Promise.all([peopleForForm(), listHistory(db, id), pendingForEntry(db, id)]);
+  const [{ people, hints, initials, groups, portfolios, partners, types, subthemes }, hist, pend] = await Promise.all([peopleForForm(), listHistory(db, id), pendingForEntry(db, id)]);
   return (
     <>
       <div className="pagehead"><h2>Editing: {e.title}</h2><DeleteRequest entryId={e.id} /></div>
@@ -27,7 +27,7 @@ export default async function EditEntry({ params }: { params: Promise<{ id: stri
         {hist.length > 0 && <details open><summary>History of changes ({hist.length})</summary><ul>{hist.map(h => (
           <li key={h.id}>{stamp(h.at)} — {h.who} — {h.action === 'Created' ? 'created the entry' : `${h.field}: “${short(h.oldValue)}” → “${short(h.newValue)}”`}</li>))}</ul></details>}
       </div>
-      <EntryForm people={people} hints={hints} initials={initials} groups={groups} portfolios={portfolios} partners={partners} pubTypes={types.active.publication} eventTypes={types.active.event} initial={pickFields(e)} entryId={e.id} />
+      <EntryForm subthemes={subthemes} people={people} hints={hints} initials={initials} groups={groups} portfolios={portfolios} partners={partners} pubTypes={types.active.publication} eventTypes={types.active.event} initial={pickFields(e)} entryId={e.id} />
     </>
   );
 }

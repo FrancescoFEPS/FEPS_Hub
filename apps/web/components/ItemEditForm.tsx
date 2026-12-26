@@ -10,7 +10,8 @@ const ALL_THEMES = [...new Set([...STATS_MAIN_THEMES, ...Object.values(STATS_SUB
 export type EditItem = { id: number; kind: string; status: string; title: string; subtitle: string; date: string; endDate: string; mainTheme: string; otherThemes: string; type: string; location: string; locationGroup: string; people: string; network: string; notes: string };
 
 /** Correct a row: what is saved is kept as typed (a new scan does not overwrite it). */
-export function ItemEditForm({ item, types }: { item: EditItem; types: string[] }) {
+export function ItemEditForm({ item, types, subthemes }: { item: EditItem; types: string[]; subthemes: Record<string, string[]> }) {
+  const allThemes = [...new Set([...ALL_THEMES, ...Object.values(subthemes).flat()])];
   const [state, action, pending] = useActionState(updateItemAction, null);
   const [others, setOthers] = useState<string[]>(splitList(item.otherThemes.replace(/, /g, ', ')));
   const [rescanMsg, setRescanMsg] = useState<string>('');
@@ -35,7 +36,7 @@ export function ItemEditForm({ item, types }: { item: EditItem; types: string[] 
           {[...STATS_MAIN_THEMES, ...(item.mainTheme && !STATS_MAIN_THEMES.includes(item.mainTheme) ? [item.mainTheme] : [])].map(t => <option key={t}>{t}</option>)}</select></label>
       </div>
       <div><b>Other themes and sub-themes</b> <span className="hint">(pick from the list, or type one and press Enter)</span>
-        <MultiPick options={ALL_THEMES} value={others} onChange={setOthers} allowNew missingLabel="" placeholder="Type to search a theme or a sub-theme…" /></div>
+        <MultiPick options={allThemes} value={others} onChange={setOthers} allowNew missingLabel="" placeholder="Type to search a theme or a sub-theme…" /></div>
       {ev && <label>Location <span className="hint">(the location group is worked out from it{item.locationGroup ? `: now “${item.locationGroup}”` : ''})</span><input name="location" defaultValue={item.location} /></label>}
       <label>{ev ? 'Speakers' : 'Authors'} <span className="hint">(names separated by commas)</span><input name="people" defaultValue={item.people} /></label>
       <label>Network <span className="hint">(names separated by commas)</span><input name="network" defaultValue={item.network} /></label>

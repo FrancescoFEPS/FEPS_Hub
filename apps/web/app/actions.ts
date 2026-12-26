@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { canValidate, diffEntries, normalizeEntry, pickFields, validateEntryIssues, type Issue } from '@feps/core';
+import { THEMES, canValidate, diffEntries, normalizeEntry, pickFields, validateEntryIssues, type Issue } from '@feps/core';
 import { addOption, addPerson, createRequest, decideRequest, deleteOption, getEntry, getOption, renameOption, setHighlight, setOptionActive, setPersonActive, typeLists, updatePerson, type OptionKind } from '@feps/db';
 import { me, setUserRoles } from '@feps/auth';
 import { db } from '@/lib/db';
@@ -74,7 +74,7 @@ export async function setActiveForm(f: FormData) {
   revalidatePath('/people');
 }
 
-const OPTION_KINDS = ['publication_type', 'event_type', 'team', 'partner', 'book_type', 'book_publisher', 'book_printed', 'stats_language'];
+const OPTION_KINDS = ['publication_type', 'event_type', 'team', 'partner', 'book_type', 'book_publisher', 'book_printed', 'stats_language', 'subtheme'];
 const moduleOf = (kind: string) => (kind.startsWith('book_') ? 'books' : 'calendar') as 'books' | 'calendar';
 /** The lists of the Statistics section are for admins only; the others follow the validator rights of their module. */
 const canEditList = (u: Parameters<typeof canValidate>[0], kind: string) => (kind.startsWith('stats_') ? u.admin : canValidate(u, moduleOf(kind)));
@@ -145,4 +145,12 @@ export async function setPersonActiveAction(id: number, on: boolean): Promise<Re
     revalidatePath('/people');
     return { ok: true };
   } catch (e) { return fail(e); }
+}
+
+export async function addSubthemeForm(f: FormData) {
+  const u = await me();
+  if (!canValidate(u, 'calendar')) throw new Error('Not allowed.');
+  const theme = String(f.get('theme') ?? ''), name = String(f.get('name') ?? '').trim();
+  if (THEMES[theme] && name && !/[,›]/.test(name)) await addOption(db, 'subtheme', `${theme} › ${name}`);
+  revalidatePath('/lists'); revalidatePath('/new');
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { isSubItem, pageKey } from '@feps/core';
+import { addStatsSubThemes, isSubItem, pageKey } from '@feps/core';
 import { notFound } from 'next/navigation';
-import { getStatsItem, listAllItems } from '@feps/db';
+import { getStatsItem, listAllItems, subthemeMap } from '@feps/db';
 import { me } from '@feps/auth';
 import { db } from '@/lib/db';
 import { stamp } from '@/lib/entries';
@@ -19,6 +19,8 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   const it = Number.isInteger(id) ? await getStatsItem(db, id) : null;
   if (!it) notFound();
   const all = await listAllItems(db);
+  const subthemes = await subthemeMap(db);
+  addStatsSubThemes(subthemes);
   const types = [...new Set([...(it.kind === 'publication' ? ['Book', 'Policy Brief', 'Policy Study', 'Other Publication'] : []), ...all.filter(r => r.kind === it.kind).map(r => r.type).filter(Boolean)])].sort();
   const holdsDocs = it.kind === 'publication' && it.status !== 'manual' && it.link.startsWith('http');
   const pdfOf = (link: string) => { try { const p = decodeURIComponent(link.split('#manual-')[1] ?? ''); return /^https?:/i.test(p) ? p : ''; } catch { return ''; } };
@@ -36,7 +38,7 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
         <ThemePills main={it.mainTheme} others={it.otherThemes} />
         {related.filter(r => r[1].length).map(([label, list]) => <details key={label}><summary>{label} ({list.length})</summary><ul>{list.map((c, i) => <li key={i}>{c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.title || c.url}</a> : c.title}</li>)}</ul></details>)}
       </div>
-      <ItemEditForm key={`${it.id}-${it.scannedAt?.getTime() ?? 0}-${it.status}`} types={types}
+      <ItemEditForm subthemes={subthemes} key={`${it.id}-${it.scannedAt?.getTime() ?? 0}-${it.status}`} types={types}
         item={{ id: it.id, kind: it.kind, status: it.status, title: it.title, subtitle: it.subtitle, date: it.date, endDate: it.endDate, mainTheme: it.mainTheme, otherThemes: it.otherThemes, type: it.type, location: it.location, locationGroup: it.locationGroup, people: it.people, network: it.network, notes: it.notes }} />
       {holdsDocs && <SubItems id={it.id} date={it.date} subs={subs} types={types} pageType={it.type} />}
     </>
